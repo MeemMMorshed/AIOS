@@ -1,6 +1,6 @@
 # Benchmark and evaluation protocol
 
-Status: methodology only. No benchmark executable or results exist in Phase 1.
+Status: methodology only. No benchmark executable or results exist in Phase 2.
 Build the scheduler harness in Phase 3, then extend experiments in Phase 10.
 
 ## Reproducibility

@@ -4,9 +4,10 @@ An independent, Go-based userspace runtime for managing autonomous agent executi
 scheduling, model access, budgets, and permissions. Python provides the agent SDK
 and demonstration workloads. The runtime itself is the product.
 
-**Status: Phase 1 foundation.** The executable validates configuration and reports
-its version. It does not yet run agents, serve an API, invoke models, or persist
-state. See [implementation status](docs/implementation-status.md) for verified
+**Status: Phase 2 core runtime.** The executable runs concurrent mock agents with
+validated lifecycle transitions, bounded workers/queues, and cooperative cancellation.
+It does not serve an API, invoke models, or persist state.
+See [implementation status](docs/implementation-status.md) for verified
 capabilities and [the roadmap](docs/roadmap.md) for subsequent approval gates.
 
 ## Why build this?
@@ -38,7 +39,7 @@ the paper's inference-interruption mechanism.
 Requirements: Go **1.27.5**, Python **3.11 or newer** (CI targets 3.11 and 3.14),
 Make, and a C compiler for Go's race detector. Install Go from
 [the official downloads](https://go.dev/dl/) and follow its platform instructions.
-Docker, PostgreSQL, protoc, model credentials, and GPUs are unnecessary for Phase 1.
+Docker, PostgreSQL, protoc, model credentials, and GPUs are unnecessary for Phase 2.
 
 ```sh
 make setup-python
@@ -47,6 +48,8 @@ make build
 ./bin/aiosd --version
 ./bin/aiosd --check-config
 AIOS_WORKERS=2 AIOS_TOKEN_BUDGET=0 ./bin/aiosd --check-config
+make demo
+AIOS_WORKERS=2 AIOS_QUEUE_CAPACITY=1 ./bin/aiosd --demo-mock --agents 12 --steps 3 --step-delay 10ms
 .venv/bin/python -m aios_sdk --version
 ```
 
@@ -57,7 +60,15 @@ are ignored by Git. `make setup-python` installs only into `.venv`.
 Running `aiosd` without options prints help and exits. `--check-config` prints
 validated, non-secret JSON settings and exits. No background daemon or network
 listener starts. Exit codes: 0 success/help, 2 invalid arguments/configuration,
-1 output failure. See [development and configuration](docs/development.md).
+1 execution/cancellation/output failure. `--demo-mock` starts a local worker pool,
+prints real run IDs, final states, step counts and history event counts, then shuts
+down. It makes no model calls and reports no fabricated token or cost measurements.
+Ctrl-C/SIGTERM initiates bounded shutdown. See [development and configuration](docs/development.md).
+
+The Go runtime exposes registration, start, pause/resume, cancellation, status/list,
+history, explicit mock-event wake, and safe new-attempt restart. Controls are local
+Go methods for now, not CLI management commands or authenticated network endpoints.
+Read the [Phase 2 execution guide](docs/architecture/core-runtime.md) for semantics.
 
 ## Architecture
 
@@ -87,7 +98,7 @@ contracts and all seven design diagrams are in [architecture](docs/architecture/
 
 | Concern | Planned behavior | Implementation phase |
 |---|---|---|
-| Agent lifecycle | Versioned ACBs, validated transitions, cooperative cancellation | 2 |
+| Agent lifecycle | Implemented: versioned ACBs, transitions, pause/resume, cancellation, history | 2 |
 | Scheduling | FCFS, per-agent round robin, priority with aging, token-aware selection | 3 |
 | LLM allocation | Central providers, reservations, usage settlement, bounded retries | 4 |
 | Python SDK | Typed gRPC contract and research/review/analysis demonstrations | 5 |
@@ -138,9 +149,13 @@ defines workloads, measurements, and reproducibility metadata. An executable
 scheduler harness arrives in Phase 3; inventing a reproduction command now would
 misrepresent progress.
 
-Phase 1 has no worker pools, scheduling, provider integrations, lifecycle storage,
-security enforcement, or crash recovery. Configuration validation is not budget
-enforcement. Later external operations will not carry an exactly-once guarantee.
+Phase 2 uses a simple arrival queue; a worker retains a run across successful
+continuations. Replaceable scheduling policies and fairness are Phase 3 work.
+There are no provider integrations, security enforcement, or durable lifecycle
+storage. Budget fields are metadata, not enforced inference allowances yet.
+An uncooperative Go step cannot be forcibly killed; a shutdown timeout does not
+claim its worker stopped. All state is lost on process exit. Later external
+operations will not carry an exactly-once guarantee.
 Mid-generation model preemption, GPU scheduling, KV-cache manipulation, Redis,
 microservices, and Kubernetes are outside the MVP.
 
@@ -149,10 +164,11 @@ microservices, and Kubernetes are outside the MVP.
 - [Development instructions](docs/development.md)
 - [Architecture and component ownership](docs/architecture/README.md)
 - [Architecture Decision Records](docs/adr/README.md)
-- [Go learning notes](docs/learning/phase-1.md)
+- [Go foundation learning notes](docs/learning/phase-1.md)
+- [Go concurrency learning notes](docs/learning/phase-2.md)
 - [Roadmap and approval gates](docs/roadmap.md)
 - [Implementation and validation status](docs/implementation-status.md)
 
-The next phase is the in-memory Process Manager and mock execution loop. It begins
+The next phase is replaceable scheduling policies and scheduler benchmarks. It begins
 only after the user approves its concrete scope. A repository license has not yet
 been selected; research attribution does not grant a license to this project's code.

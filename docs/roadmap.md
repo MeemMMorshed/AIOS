@@ -1,14 +1,14 @@
 # Roadmap
 
 Each phase requires an explicit proposal and user approval before implementation.
-Approval for Phase 1 does not authorize subsequent phases. Keep tests passing between
+Approval for one phase does not authorize subsequent phases. Keep tests passing between
 phases; do not commit, push, publish, or provision paid infrastructure automatically.
 
 | Phase | Scope | Exit evidence | Status |
 |---|---|---|---|
-| 1 | Architecture, Go bootstrap/config, Python packaging, tooling and CI | Build, config/CLI tests, package checks, docs | Approved; implementation tracked in status document |
-| 2 | ACB, lifecycle, Process Manager, mock steps, bounded workers | Transition table, concurrent cancellation, race tests | Awaiting approval |
-| 3 | FCFS, RR, priority/aging, token-aware, backpressure | Policy tests and first reproducible scheduler benchmark | Planned |
+| 1 | Architecture, Go bootstrap/config, Python packaging, tooling and CI | Build, config/CLI tests, package checks, docs | Complete |
+| 2 | ACB, lifecycle, Process Manager, mock steps, bounded workers | Transition table, concurrent cancellation, race tests | Approved and implemented; see status document |
+| 3 | FCFS, RR, priority/aging, token-aware, backpressure | Policy tests and first reproducible scheduler benchmark | Awaiting approval |
 | 4 | Central inference and provider adapters | Reservations, limits, retries, provider failure tests | Planned |
 | 5 | gRPC SDK and three demos; basic authorized read-only tools | Go/Python integration and controlled end-to-end tasks | Planned |
 | 6 | Context strategies and durable private memory | Context invariants, PostgreSQL and isolation tests | Planned |
@@ -32,7 +32,7 @@ MCP, semantic memory, delegation, dashboards, and deployment follow the stable c
 No transformer implementation, KV-cache manipulation, GPU scheduling, Redis, or
 microservices are introduced solely to expand the technology list.
 
-## Next proposal: Phase 2
+## Approved and implemented: Phase 2
 
 Objective: establish correct in-memory lifecycle and bounded mock execution before
 adding policies or providers. Proposed files: `internal/process/` ACB/state/manager
@@ -49,4 +49,33 @@ dependencies in this phase.
 Acceptance: every valid/invalid transition tested; bounded active workers and queue;
 pause/resume at safe boundaries; cancel/complete race handled; safe new attempt for
 restart; monotonic history; graceful shutdown; Go race tests pass. Document process
-termination limits and absence of persistence. Approval is still required.
+termination limits and absence of persistence. The user approved Phase 2 on
+2026-12-15. The implementation uses a removable bounded queue and channels for
+notifications so queued cancellation immediately frees capacity. See the
+[implemented runtime guide](architecture/core-runtime.md).
+
+## Next proposal: Phase 3
+
+Objective: make execution opportunities fair and policy-controlled while preserving
+Phase 2 lifecycle, cancellation, capacity, and shutdown guarantees.
+
+Proposed files: `internal/scheduler/` engine/policy interfaces, FCFS, per-agent round
+robin, priority with aging, token-aware eligibility, fake-clock tests, and Go benchmarks;
+update `internal/runtime/` to dispatch one cooperative step per opportunity; add
+`benchmarks/` workload definitions and a reproducible runner; extend configuration/CLI
+with implemented policy selection and update architecture, ADRs, status, and learning notes.
+
+Keep provider/GPU execution out of scope. Token demands are explicitly simulated
+until real inference accounting arrives in Phase 4. Use a common engine for worker
+bounds, cancellation, backpressure, and shutdown. Decide continuation-slot accounting
+explicitly so a full queue cannot deadlock workers attempting to requeue themselves.
+
+Trade-offs: FCFS is simple; per-agent RR offers opportunities rather than equal
+wall-clock service; priority requires aging; token-aware selection depends on estimate
+quality. FCFS/RR may coincide for one-pending-operation agents. Test bounded backlog
+workloads as well as this common case without inventing differences.
+
+Acceptance: deterministic ordering and aging tests, no lost/duplicate work under
+cancellation and queue pressure, bounded workers/queues across requeue, Go race tests,
+and recorded benchmark commands/configurations/raw observations for identical seeded
+workloads. No assumption that one policy wins. Phase 3 requires separate approval.

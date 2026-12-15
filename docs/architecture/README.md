@@ -1,8 +1,8 @@
 # Runtime architecture
 
-Status: approved design direction; only the bootstrap/configuration and Python
-package foundation are implemented. Interfaces below are design contracts, not
-compiled APIs. Introduce each interface with its first consumer rather than creating
+Status: the Process Manager and bounded mock runtime are implemented in Phase 2;
+see [the current execution guide](core-runtime.md). Other manager interfaces below
+remain design contracts. Introduce each interface with its first consumer rather than creating
 empty packages. This userspace design is inspired by
 [Mei et al., AIOS](https://arxiv.org/html/2403.16971v5); all implementation is independent.
 
@@ -57,7 +57,8 @@ flowchart TB
     DASH[Dashboard: later] -.-> API
 ```
 
-Dashed links are later milestones. The future browser API will use REST/SSE rather
+This diagram describes the target system, including unimplemented solid nodes;
+the current runtime has no API, provider, or tool integrations. The future browser API will use REST/SSE rather
 than requiring browser-native gRPC. API and internal manager calls both enforce
 authorization. Neither metrics consumers nor the dashboard can mutate ACBs directly.
 
@@ -71,11 +72,13 @@ runtime APIs. They never convey authority simply by naming an agent ID.
 
 One bounded step is active per run. Waiting for an operation releases the step
 executor. Provider and tool capacity are independently limited. A coordinator
-must never block its event loop on external I/O. Initially use short mutex-protected
-state updates and a scheduler-owned event loop; revisit sharding only after measurement.
+must not hold its coordination lock across agent code or external I/O. Phase 2 uses
+short mutex-protected updates and channel notifications; the replaceable scheduling
+engine comes in Phase 3. Revisit sharding only after measurement.
 
 ## Detailed contracts
 
+- [Implemented Phase 2 runtime](core-runtime.md)
 - [Agent execution, ACB, and lifecycle](execution.md)
 - [Scheduling and concurrency](scheduling.md)
 - [Inference, context, and memory](resources.md)

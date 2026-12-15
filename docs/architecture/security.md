@@ -1,6 +1,6 @@
 # Security and tool execution
 
-Status: design; Phase 1 exposes no API and runs no tools. Basic checks arrive with
+Status: design; Phase 2 exposes no API and runs no tools. Basic checks arrive with
 the first SDK integration, before broader MCP and approval support in Phase 7.
 
 ## Threat model

@@ -1,11 +1,50 @@
 # Implementation status
 
-Updated: 2026-12-14 (America/Toronto).
+Updated: 2026-12-15 (America/Toronto).
 
-## Phase 1 delivery
+## Phase 2 delivery
 
-Phase 1 was explicitly approved after the architecture review. Its repository
-foundation is implemented. Phase 2 remains unapproved and has not started.
+The user explicitly approved Phase 2 on 2026-12-15. The in-memory core runtime is
+implemented. Phase 3 is proposed in the roadmap and remains unapproved.
+
+| Item | State | Evidence |
+|---|---|---|
+| Agent Control Blocks | Implemented | Unique agent/run IDs, attempts, metadata, timestamps, generations, failure details |
+| Lifecycle / Process Manager | Implemented | Eight-state transition table; register/start/pause/resume/cancel/status/list/history |
+| Safe restart | Implemented for trusted replay-safe failures | New run ID, prior attempt retained, duplicate successors rejected |
+| Mock execution | Implemented | Fixed Go worker pool, removable bounded queue, cooperative step contract |
+| Backpressure | Implemented | Failed admission preserves state; queued cancellation immediately releases capacity |
+| Waiting and wake | Implemented for explicit local events | Waiting releases workers; pending pause acknowledged when event settles |
+| Cancellation and shutdown | Implemented cooperatively | Current-step grace period, deadline signalling, actual-exit Done channel |
+| History / snapshots | Implemented in memory | Bounded events, sequence pagination/eviction metadata, copied mutable fields |
+| Retention limits | Implemented | Configurable max run records and per-run event retention |
+| Demo and CI | Implemented | `--demo-mock`, `make demo`, CI smoke workload |
+| Learning and scope docs | Updated | Core runtime guide, Phase 2 concurrency notes, roadmap |
+
+### Phase 2 validation
+
+Local platform: macOS arm64, Go 1.27.5, Python 3.11.5.
+
+| Check | Result |
+|---|---|
+| `make check` | Passed: formatting, Go vet, Ruff, all Go race tests, 3 Python tests, build |
+| Lifecycle tests | Full transition matrix, invalid controls, cancel/complete races, stale results, copies, history, restart |
+| Worker tests | Capacity, queue pressure, pause/resume/wake, duplicate Start, concurrent reads/controls, errors/panics/timeouts |
+| Shutdown tests | Graceful completion, no further steps, admission rejection, deadline cancellation, uncooperative-step honesty |
+| CLI smoke workload | 12 mock agents, 2 workers, queue capacity 1; all completed 3 steps with 8 history events each |
+| Existing CLI | Version and default/overridden configuration verified |
+| Documentation / CI definition | Relative links and fences checked across 28 Markdown files; workflow YAML parsed |
+| Hosted CI | Workflow updated; remote execution not verified in this session |
+
+The smoke workload is a correctness check, not a benchmark or performance result.
+No dependencies were added. Phase 1's vulnerability/package checks below are historical;
+fresh vulnerability scans and Python packaging were not needed for the unchanged
+dependency and SDK files. Go tests and the existing Python tests were run locally.
+
+## Phase 1 baseline (completed 2026-12-14)
+
+Phase 1 established the repository foundation. This table records its original scope;
+the Phase 2 table above describes the current implementation.
 
 | Item | State | Evidence |
 |---|---|---|
@@ -21,7 +60,7 @@ foundation is implemented. Phase 2 remains unapproved and has not started.
 | CI definition | Implemented; remote run pending | Go checks, Python 3.11/3.14 matrix, wheel install, advisory scans |
 | Benchmark methodology | Documented design | No benchmark implementation or results yet |
 
-## Validation record
+### Phase 1 validation record
 
 Local platform: macOS arm64; Go 1.27.5; Python 3.11.5. The Go archive was downloaded
 from go.dev and checked against the official SHA-256 before local extraction.
@@ -53,19 +92,23 @@ test failures have been suppressed.
 
 ## Not implemented
 
-Agent execution, ACB storage, lifecycle transitions, scheduler policies, actual
-worker pools, budget enforcement, providers, RPCs, runtime SDK methods, tools,
-authorization, context/memory managers, PostgreSQL, checkpoints, messages, model
-evaluations, runtime metrics, dashboard, containers, and deployment are future work.
+Replaceable scheduler policies, fairness guarantees, inference budget enforcement,
+providers, RPCs, Python runtime client methods, tools, authorization, context/memory
+managers, PostgreSQL, checkpoints, messages, model evaluations, telemetry exporters,
+dashboard, containers, and deployment are future work. Current queue/worker stats
+are local snapshots, not Prometheus/OpenTelemetry integration.
 
 No benchmark results, throughput claims, security guarantees, or crash-recovery
-claims are made. Phase 1 configuration fields describe future execution limits but
-are only validated now. No package has been published and no commits or pushes were made.
+claims are made. Budget, permissions, priority, and memory/checkpoint references
+are metadata. All state is lost on process exit. A Go step that ignores cancellation
+can outlive a shutdown call; Phase 2 does not sandbox arbitrary code. Terminal records
+remain until process exit and count against the configured run-record limit.
+No package has been published and the agent made no commits or pushes during Phase 2.
 No project code license has been selected.
 
 ## Next gate
 
-Review and approve [Phase 2's concrete scope](roadmap.md#next-proposal-phase-2):
-in-memory ACB/lifecycle management, bounded mock execution, cancellation, history,
-and graceful shutdown, with table-driven and race tests. Later phases still require
+Review and approve [Phase 3's concrete scope](roadmap.md#next-proposal-phase-3):
+replaceable scheduling policies, safe continuation admission, fake-clock fairness
+tests, and reproducible scheduler workloads/benchmarks. Later phases still require
 their own approval.

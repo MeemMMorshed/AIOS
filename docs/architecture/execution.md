@@ -1,6 +1,8 @@
 # Agent execution contract
 
-Status: design for Phases 2 and 5; no lifecycle implementation yet.
+Status: the lifecycle table and core ACB are implemented in Phase 2. The remote
+worker envelope, operation IDs, authentication, payload schemas, and provider
+accounting below remain Phase 4–5 design. See [implemented scope](core-runtime.md).
 
 ## Identities and step envelope
 

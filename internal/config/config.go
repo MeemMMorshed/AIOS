@@ -1,5 +1,4 @@
-// Package config defines and validates the bootstrap configuration.
-// These settings are validated now; execution starts in a later phase.
+// Package config defines and validates the local runtime configuration.
 package config
 
 import (
@@ -17,6 +16,8 @@ type Config struct {
 	ShutdownTimeout time.Duration
 	TokenBudget     int64
 	LogLevel        string
+	MaxRuns         int
+	HistoryLimit    int
 }
 
 // Defaults returns an independent configuration with conservative local limits.
@@ -28,6 +29,8 @@ func Defaults() Config {
 		ShutdownTimeout: 10 * time.Second,
 		TokenBudget:     10000,
 		LogLevel:        "info",
+		MaxRuns:         1024,
+		HistoryLimit:    256,
 	}
 }
 
@@ -42,6 +45,8 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 	}{
 		{"AIOS_WORKERS", &cfg.Workers},
 		{"AIOS_QUEUE_CAPACITY", &cfg.QueueCapacity},
+		{"AIOS_MAX_RUNS", &cfg.MaxRuns},
+		{"AIOS_HISTORY_LIMIT", &cfg.HistoryLimit},
 	} {
 		if value, present := lookup(field.name); present {
 			n, err := strconv.Atoi(value)
@@ -90,6 +95,12 @@ func (c Config) Validate() error {
 	}
 	if c.QueueCapacity <= 0 {
 		problems = append(problems, errors.New("AIOS_QUEUE_CAPACITY must be positive"))
+	}
+	if c.MaxRuns <= 0 {
+		problems = append(problems, errors.New("AIOS_MAX_RUNS must be positive"))
+	}
+	if c.HistoryLimit <= 0 {
+		problems = append(problems, errors.New("AIOS_HISTORY_LIMIT must be positive"))
 	}
 	if c.StepTimeout <= 0 {
 		problems = append(problems, errors.New("AIOS_STEP_TIMEOUT must be positive"))

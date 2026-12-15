@@ -1,32 +1,47 @@
-// Command aiosd currently provides the Phase 1 bootstrap only.
+// Command aiosd validates configuration and runs the Phase 2 mock demonstration.
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"github.com/MeemMMorshed/AIOS/internal/config"
 )
 
-const version = "0.1.0-dev"
+const version = "0.2.0-dev"
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr, os.LookupEnv))
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	code := runContext(ctx, os.Args[1:], os.Stdout, os.Stderr, os.LookupEnv)
+	stop()
+	os.Exit(code)
 }
 
 // run keeps process exit and global environment access outside testable logic.
 func run(args []string, stdout, stderr io.Writer, lookup func(string) (string, bool)) int {
+	return runContext(context.Background(), args, stdout, stderr, lookup)
+}
+
+func runContext(ctx context.Context, args []string, stdout, stderr io.Writer, lookup func(string) (string, bool)) int {
 	flags := flag.NewFlagSet("aiosd", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	showVersion := flags.Bool("version", false, "print bootstrap version and exit")
 	checkConfig := flags.Bool("check-config", false, "validate environment configuration and print JSON")
+	demoMock := flags.Bool("demo-mock", false, "execute mock agents without providers, tools, or network access")
+	agents := flags.Int("agents", 6, "mock agent count (requires --demo-mock)")
+	steps := flags.Uint("steps", 3, "mock steps per agent (requires --demo-mock)")
+	delay := flags.Duration("step-delay", 20*time.Millisecond, "mock step duration (requires --demo-mock)")
 	flags.Usage = func() {
-		fmt.Fprintln(flags.Output(), "Usage: aiosd [--version | --check-config]")
-		fmt.Fprintln(flags.Output(), "Phase 1 bootstrap: agent execution is not implemented.")
+		fmt.Fprintln(flags.Output(), "Usage: aiosd [--version | --check-config | --demo-mock [--agents N --steps N --step-delay 20ms]]")
+		fmt.Fprintln(flags.Output(), "Phase 2: in-memory mock execution; no model providers or API server.")
 		flags.PrintDefaults()
 	}
 	if err := flags.Parse(args); err != nil {
@@ -35,18 +50,30 @@ func run(args []string, stdout, stderr io.Writer, lookup func(string) (string, b
 		}
 		return 2
 	}
-	if flags.NArg() != 0 || (*showVersion && *checkConfig) {
-		fmt.Fprintln(stderr, "choose --version or --check-config; positional arguments are not supported")
+	modes := 0
+	for _, enabled := range []bool{*showVersion, *checkConfig, *demoMock} {
+		if enabled {
+			modes++
+		}
+	}
+	invalidDemoFlag := false
+	flags.Visit(func(f *flag.Flag) {
+		if !*demoMock && (f.Name == "agents" || f.Name == "steps" || f.Name == "step-delay") {
+			invalidDemoFlag = true
+		}
+	})
+	if flags.NArg() != 0 || modes > 1 || invalidDemoFlag {
+		fmt.Fprintln(stderr, "choose --version, --check-config, or --demo-mock; positional arguments and demo flags without --demo-mock are not supported")
 		return 2
 	}
 	if *showVersion {
-		if _, err := fmt.Fprintf(stdout, "aiosd %s (phase 1 bootstrap)\n", version); err != nil {
+		if _, err := fmt.Fprintf(stdout, "aiosd %s (phase 2 mock runtime)\n", version); err != nil {
 			fmt.Fprintln(stderr, "write version:", err)
 			return 1
 		}
 		return 0
 	}
-	if !*checkConfig {
+	if !*checkConfig && !*demoMock {
 		flags.SetOutput(stdout)
 		flags.Usage()
 		return 0
@@ -56,11 +83,30 @@ func run(args []string, stdout, stderr io.Writer, lookup func(string) (string, b
 		fmt.Fprintln(stderr, "invalid configuration:", err)
 		return 2
 	}
+	if *demoMock {
+		if *agents <= 0 || *agents > cfg.MaxRuns || *steps == 0 || *delay < 0 {
+			fmt.Fprintln(stderr, "mock agents must be positive and within AIOS_MAX_RUNS; steps must be positive and delay nonnegative")
+			return 2
+		}
+		report, err := demo(ctx, cfg, *agents, uint64(*steps), *delay)
+		if err != nil {
+			fmt.Fprintln(stderr, "mock execution:", err)
+			return 1
+		}
+		encoder := json.NewEncoder(stdout)
+		encoder.SetIndent("", "  ")
+		if err := encoder.Encode(report); err != nil {
+			fmt.Fprintln(stderr, "write demo result:", err)
+			return 1
+		}
+		return 0
+	}
 	// Only explicitly selected, non-secret settings can reach this output.
 	view := map[string]any{
 		"workers": cfg.Workers, "queue_capacity": cfg.QueueCapacity,
 		"step_timeout": cfg.StepTimeout.String(), "shutdown_timeout": cfg.ShutdownTimeout.String(),
 		"token_budget": cfg.TokenBudget, "log_level": cfg.LogLevel,
+		"max_runs": cfg.MaxRuns, "history_limit": cfg.HistoryLimit,
 	}
 	encoder := json.NewEncoder(stdout)
 	encoder.SetIndent("", "  ")

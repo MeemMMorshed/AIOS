@@ -28,6 +28,7 @@ jobs:
       - run: |
           ./bin/aiosd --version
           ./bin/aiosd --check-config
+          AIOS_WORKERS=2 AIOS_QUEUE_CAPACITY=1 ./bin/aiosd --demo-mock --agents 12 --steps 3 --step-delay 0s
 
   python:
     runs-on: ubuntu-latest

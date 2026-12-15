@@ -4,7 +4,7 @@
 
 Use Go 1.27.5 (the version in `go.mod`), Python 3.11+, Make, and a C compiler.
 `GOTOOLCHAIN=local` in the Makefile prevents implicit Go toolchain downloads.
-CI targets Linux; local Phase 1 validation also runs on macOS arm64.
+CI targets Linux; local validation also runs on macOS arm64.
 
 Install Go using https://go.dev/doc/install. An optional `.tools/go` installation
 is automatically selected by Make. Override `GO` and `GOFMT` together to use a
@@ -14,6 +14,7 @@ different installation. Caches are scoped to this repository.
 make setup-python
 make check
 make run
+make demo
 ```
 
 Set `PYTHON_BOOTSTRAP=/path/to/python` for virtual-environment creation, or
@@ -33,27 +34,49 @@ environment variables are ignored. No credentials belong in this configuration.
 
 | Variable | Default | Validation / intended meaning |
 |---|---|---|
-| `AIOS_WORKERS` | `4` | Positive integer; future agent-step concurrency |
-| `AIOS_QUEUE_CAPACITY` | `64` | Positive integer; future ready-queue bound, excluding active work |
-| `AIOS_STEP_TIMEOUT` | `30s` | Positive Go duration; future step deadline |
-| `AIOS_SHUTDOWN_TIMEOUT` | `10s` | Positive Go duration; future graceful-drain limit |
+| `AIOS_WORKERS` | `4` | Positive integer; fixed worker count |
+| `AIOS_QUEUE_CAPACITY` | `64` | Positive integer; ready-queue bound, excluding active work |
+| `AIOS_STEP_TIMEOUT` | `30s` | Positive Go duration; cooperative deadline per step |
+| `AIOS_SHUTDOWN_TIMEOUT` | `10s` | Positive Go duration; CLI graceful-drain limit |
 | `AIOS_TOKEN_BUDGET` | `10000` | Nonnegative int64; default future per-run total token allowance |
-| `AIOS_LOG_LEVEL` | `info` | Exactly `debug`, `info`, `warn`, or `error` |
+| `AIOS_LOG_LEVEL` | `info` | Exactly `debug`, `info`, `warn`, or `error`; reserved for logging integration |
+| `AIOS_MAX_RUNS` | `1024` | Positive integer; all retained run records, including terminal attempts |
+| `AIOS_HISTORY_LIMIT` | `256` | Positive integer; retained events per run and maximum history page size |
 
 Zero token budget deliberately means no inference allowance, never unlimited.
-Queue capacity may be smaller than worker count. These values are **validated but
-not enforced** in Phase 1 because execution does not exist yet. Positive values are
-not a guarantee that the host can support the requested capacity. Financial limits,
+Queue capacity may be smaller than worker count. Worker, queue, run-record, and
+history bounds are now enforced. Deadlines signal cooperative steps; they cannot
+kill arbitrary Go code. Token and financial fields are metadata until inference
+admission exists. Positive values are not a guarantee that the host can support
+the requested capacity. Financial limits,
 provider settings, and scheduler selection will be introduced with their consumers.
 
 ```sh
 AIOS_WORKERS=2 AIOS_STEP_TIMEOUT=500ms ./bin/aiosd --check-config
 ```
 
-The output contains only the six documented settings. Durations are strings.
+The output contains only the eight documented settings. Durations are strings.
 Malformed configuration prints diagnostics to stderr and exits 2 without success
 output. `--version` and help are usable even when environment configuration is invalid.
 There are no config files or command-line configuration overrides yet.
+
+## Mock execution
+
+```sh
+AIOS_WORKERS=2 AIOS_QUEUE_CAPACITY=1 ./bin/aiosd --demo-mock --agents 12 --steps 3 --step-delay 10ms
+```
+
+`--demo-mock` is mutually exclusive with `--version` and `--check-config`.
+`--agents`, `--steps`, and `--step-delay` require demo mode. The demo handles queue
+backpressure by waiting for accepted runs before retrying admission. It uses no
+external resources. Results are JSON from actual execution, with no performance
+claims. A step timeout, failed run, or cancelled demo exits 1; invalid inputs exit 2.
+
+The mock's delay uses a cancellable timer, not an inference simulation with made-up
+usage. CLI interrupt/termination starts shutdown with a fresh grace-period context.
+The library accepts a caller-supplied shutdown context. All state is process-local.
+Lifecycle controls are exposed through `internal/runtime`, documented in the
+[core runtime guide](architecture/core-runtime.md), and exercised in tests.
 
 ## Checks
 
@@ -64,11 +87,15 @@ fails and the environment must be repaired. Use `make fmt` to apply formatting.
 `make package-python` builds an sdist and wheel. CI installs the wheel in a fresh
 virtual environment, runs the installed package tests, and checks its console script.
 The tests validate configuration failures, accepted overrides, exit behavior,
-packaging metadata, and unimplemented-command rejection.
+packaging metadata, and unimplemented-command rejection. Go tests additionally
+cover the full transition matrix, immutable snapshots, bounded history, stale
+results, restarts, queue pressure, pause/wake, cancellation races, executor panics,
+timeouts, concurrent controls, and graceful/expired shutdown. Channel barriers
+coordinate concurrency assertions; deadlines are watchdogs or explicit timeout tests.
 
 `make audit` runs a pinned govulncheck and pip-audit. Vulnerability databases and
 transitive development dependencies can change; audit outcomes are time-dependent.
-Findings are not suppressed. Phase 1 has no third-party Go or Python runtime dependencies.
+Findings are not suppressed. There are still no third-party Go or Python runtime dependencies.
 
 GitHub Actions permissions are read-only and no workflow publishes a package or
 image. Docker images wait until there is a service worth deploying. Normal tests

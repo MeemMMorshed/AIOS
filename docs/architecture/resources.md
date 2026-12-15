@@ -1,6 +1,6 @@
 # Inference, context, and memory
 
-Status: design for Phases 4 and 6. No providers or budgets are enforced in Phase 1.
+Status: design for Phases 4 and 6. No providers or inference budgets are enforced in Phase 2.
 
 ## Central model access
 

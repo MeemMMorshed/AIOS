@@ -7,10 +7,10 @@ export GOPATH := $(CURDIR)/.cache/gopath
 export GOTOOLCHAIN := local
 GOVULNCHECK_VERSION := v1.11.0
 
-.PHONY: help setup-python build run check test test-go test-python lint lint-go lint-python fmt package-python audit audit-go audit-python
+.PHONY: help setup-python build run demo check test test-go test-python lint lint-go lint-python fmt package-python audit audit-go audit-python
 
 help:
-	@printf '%s\n' 'make setup-python  Create .venv and install development tools and SDK' 'make build         Build the Go bootstrap into bin/aiosd' 'make run           Validate default/environment configuration' 'make check         Lint, test, and build (no paid APIs)' 'make fmt           Apply Go and Python formatting' 'make package-python Build the Python sdist and wheel' 'make audit         Check known vulnerabilities (network required)'
+	@printf '%s\n' 'make setup-python  Create .venv and install development tools and SDK' 'make build         Build the Go executable into bin/aiosd' 'make run           Validate default/environment configuration' 'make demo          Run six mock agents through three steps' 'make check         Lint, test, and build (no paid APIs)' 'make fmt           Apply Go and Python formatting' 'make package-python Build the Python sdist and wheel' 'make audit         Check known vulnerabilities (network required)'
 
 setup-python:
 	$(PYTHON_BOOTSTRAP) -m venv .venv
@@ -22,6 +22,9 @@ build:
 
 run:
 	$(GO) run ./cmd/aiosd --check-config
+
+demo:
+	$(GO) run ./cmd/aiosd --demo-mock
 
 check: lint test build
 

@@ -16,7 +16,7 @@ func TestCommand(t *testing.T) {
 		code int
 		out  string
 	}{
-		{"default help", nil, nil, 0, "agent execution is not implemented"},
+		{"default help", nil, nil, 0, "in-memory mock execution"},
 		{"help", []string{"--help"}, nil, 0, "Usage:"},
 		{"version ignores config", []string{"--version"}, map[string]string{"AIOS_WORKERS": "bad"}, 0, version},
 		{"config", []string{"--check-config"}, map[string]string{"AIOS_WORKERS": "3"}, 0, `"workers": 3`},
@@ -24,6 +24,9 @@ func TestCommand(t *testing.T) {
 		{"conflicting flags", []string{"--version", "--check-config"}, nil, 2, "choose"},
 		{"unknown flag", []string{"--serve"}, nil, 2, "flag provided but not defined"},
 		{"positional argument", []string{"start"}, nil, 2, "positional"},
+		{"demo flags need mode", []string{"--agents", "2"}, nil, 2, "demo flags"},
+		{"demo count", []string{"--demo-mock", "--agents", "0"}, nil, 2, "agents must be positive"},
+		{"demo steps", []string{"--demo-mock", "--steps", "0"}, nil, 2, "steps must be positive"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -58,7 +61,7 @@ func TestConfigOutputIsJSONAndDoesNotExposeUnknownEnvironment(t *testing.T) {
 	if code != 0 || json.Unmarshal(stdout.Bytes(), &got) != nil {
 		t.Fatalf("expected JSON, got %s; stderr: %s", stdout.String(), stderr.String())
 	}
-	if len(got) != 6 || strings.Contains(stdout.String(), "test-secret") {
+	if len(got) != 8 || strings.Contains(stdout.String(), "test-secret") {
 		t.Fatalf("unexpected config fields: %v", got)
 	}
 }

@@ -1,6 +1,9 @@
 # Scheduling and concurrency
 
-Status: design for Phases 2–3. Config validation does not create workers or queues.
+Status: Phase 2 implements bounded workers and an arrival queue. A worker retains
+its run across Ready continuations until completion, pause, wait, or cancellation.
+The policy interface and algorithms below remain Phase 3 design. See the
+[current dispatch behavior](core-runtime.md).
 
 ## Engine and policy
 
