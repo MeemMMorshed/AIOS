@@ -1,0 +1,7 @@
+# Direct development tools are pinned; transitive dependencies are resolver-managed.
+# No runtime dependencies are required by the Phase 1 package.
+setuptools==84.2.1
+build==1.6.1
+pytest==9.2.0
+ruff==0.17.7
+pip-audit==2.10.1

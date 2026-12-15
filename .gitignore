@@ -1,0 +1,17 @@
+.tools/
+.cache/
+.venv/
+bin/
+dist/
+build/
+*.egg-info/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.out
+.env
+.env.*
+!.env.example
+.DS_Store
