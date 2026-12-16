@@ -2,6 +2,10 @@
 
 Status: accepted. Phase: 5; browser management later.
 
+Phase 5 implementation: generated control messages, local operator authentication,
+finite deadlines and three Go/Python mock demos. Worker assignment/result traffic
+remains a separate future protocol; this delivery does not execute Python callbacks.
+
 **Problem.** Workers and runtime need typed, versioned messages, deadlines, and
 assignment/result delivery across language boundaries.
 

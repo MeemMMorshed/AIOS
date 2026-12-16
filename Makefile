@@ -21,6 +21,17 @@ build:
 	$(GO) build -trimpath -o bin/aiosd ./cmd/aiosd
 	$(GO) build -trimpath -o bin/aiosbench ./cmd/aiosbench
 	$(GO) build -trimpath -o bin/aiosinfer ./cmd/aiosinfer
+	$(GO) build -trimpath -o bin/aiosrpc ./cmd/aiosrpc
+
+.PHONY: generate test-integration
+generate:
+	GOBIN=$(CURDIR)/.tools/bin $(GO) install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
+	GOBIN=$(CURDIR)/.tools/bin $(GO) install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.2
+	mkdir -p internal/rpc/pb
+	$(PYTHON) -m grpc_tools.protoc -I proto --plugin=protoc-gen-go=$(CURDIR)/.tools/bin/protoc-gen-go --plugin=protoc-gen-go-grpc=$(CURDIR)/.tools/bin/protoc-gen-go-grpc --go_out=. --go_opt=module=github.com/MeemMMorshed/AIOS --go-grpc_out=. --go-grpc_opt=module=github.com/MeemMMorshed/AIOS --python_out=sdk/python/src --pyi_out=sdk/python/src --grpc_python_out=sdk/python/src proto/aios_sdk/runtime.proto
+
+test-integration: build
+	AIOS_RPC_BINARY=$(CURDIR)/bin/aiosrpc $(PYTHON) -m pytest -q tests/integration
 
 .PHONY: bench
 bench:
@@ -51,6 +62,8 @@ lint-go:
 lint-python:
 	$(PYTHON) -m ruff check sdk/python
 	$(PYTHON) -m ruff format --check sdk/python
+	$(PYTHON) -m ruff check tests/integration
+	$(PYTHON) -m ruff format --check tests/integration
 
 fmt:
 	$(GOFMT) -w cmd internal

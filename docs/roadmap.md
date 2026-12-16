@@ -10,7 +10,7 @@ phases; do not commit, push, publish, or provision paid infrastructure automatic
 | 2 | ACB, lifecycle, Process Manager, mock steps, bounded workers | Transition table, concurrent cancellation, race tests | Approved and implemented; see status document |
 | 3 | FCFS, RR, priority/aging, token-aware, backpressure | Policy tests and first reproducible scheduler benchmark | Approved and implemented |
 | 4 | Central inference and provider adapters | Reservations, limits, retries, provider failure tests | Complete for bounded non-streaming text calls; see learning notes |
-| 5 | gRPC SDK and three demos; basic authorized read-only tools | Go/Python integration and controlled end-to-end tasks | Planned |
+| 5 | gRPC control SDK and three demos; authorized runtime reads | Go/Python integration and controlled end-to-end tasks | Implemented; local operator control scope |
 | 6 | Context strategies and durable private memory | Context invariants, PostgreSQL and isolation tests | Planned |
 | 7 | MCP, quotas, approvals, audit | Authorization and adversarial integration tests | Planned |
 | 8 | Journal, checkpoints, leases, recovery | Crash injection and uncertain-effect handling | Planned |
@@ -20,6 +20,10 @@ phases; do not commit, push, publish, or provision paid infrastructure automatic
 | 12 | Compose, image CI, final review; optional Kubernetes | Reproducible deployment and final guarantees review | Planned |
 
 ## MVP gate after Phase 5
+
+Phase 5 delivers the approved control API and mock demos. The broader MVP gate below
+is not yet met: Python worker execution and inference submission over RPC remain
+future work. See [Phase 5 delivery](learning/phase-5.md).
 
 Demonstrate concurrent Go-managed agents, valid lifecycle transitions, FCFS/RR/priority,
 central model access, typed Python submission, three small demos, configurable budgets,

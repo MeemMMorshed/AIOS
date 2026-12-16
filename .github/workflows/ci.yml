@@ -23,7 +23,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
-          cache: false # No third-party Go dependencies or go.sum yet.
+          cache: false
       - run: make lint-go test-go build
       - run: |
           ./bin/aiosd --version
@@ -32,6 +32,10 @@ jobs:
             AIOS_SCHEDULING_POLICY="$policy" AIOS_WORKERS=2 AIOS_QUEUE_CAPACITY=1 ./bin/aiosd --demo-mock --agents 12 --steps 3 --step-delay 0s
           done
           ./bin/aiosbench --agents 25 --seed 42 --summary
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.11'
+      - run: make setup-python test-integration
 
   python:
     runs-on: ubuntu-latest

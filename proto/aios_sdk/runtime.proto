@@ -1,0 +1,19 @@
+syntax = "proto3";
+package aios.v1;
+option go_package = "github.com/MeemMMorshed/AIOS/internal/rpc/pb";
+
+service Runtime {
+ rpc Register(RegisterRequest) returns (Run);
+ rpc Control(ControlRequest) returns (Run);
+ rpc Status(RunRequest) returns (Run);
+ rpc Wait(RunRequest) returns (Run);
+ rpc History(HistoryRequest) returns (HistoryPage);
+}
+message RegisterRequest { string name = 1; string kind = 2; }
+message RunRequest { string run_id = 1; }
+enum Action { ACTION_UNSPECIFIED = 0; START = 1; PAUSE = 2; RESUME = 3; CANCEL = 4; WAKE = 5; }
+message ControlRequest { string run_id = 1; Action action = 2; }
+message Run { string agent_id = 1; string run_id = 2; string state = 3; uint64 steps = 4; string failure_code = 5; }
+message HistoryRequest { string run_id = 1; uint64 after = 2; uint32 limit = 3; }
+message Event { uint64 sequence = 1; string action = 2; string from_state = 3; string to_state = 4; uint64 step = 5; }
+message HistoryPage { repeated Event events = 1; uint64 next_after = 2; bool truncated = 3; }

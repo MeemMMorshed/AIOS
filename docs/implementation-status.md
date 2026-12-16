@@ -1,5 +1,22 @@
 # Implementation status
 
+## Phase 5 delivery
+
+Implemented versioned protobuf/gRPC local operator control, generated Go/Python
+bindings, a typed Python client, three mock demos, token authorization on every
+RPC, payload/deadline limits and integration CI. See [Phase 5 notes](learning/phase-5.md).
+This is control submission of server-owned programs, not remote Python execution.
+The broader MVP remains incomplete until worker and inference submission are wired.
+Phase 6 has not been approved.
+
+Local validation: `make check` passed formatting, vet, Go race tests, three Python
+package tests and four binary builds. Five real Go/Python integration tests passed;
+the initial sandbox socket denial was resolved with authorized loopback access.
+Python wheel/sdist builds passed and include generated bindings and type stubs.
+The dependency audit found GO-2026-7051 in x/net v0.60.0; upgrading to v0.64.0
+(with compatible x/sys and x/text) resolved it. Go and Python audits now report no
+known vulnerabilities. Hosted CI execution has not been verified in this session.
+
 ## Phase 4 delivery
 
 User approved the next phase. Added an aggregate inference manager with atomic

@@ -1,7 +1,8 @@
-# AIOS Python package foundation
+# AIOS Python control SDK
 
-Phase 1 packages version metadata and a CLI. Runtime client APIs, Pydantic models,
-gRPC stubs, and agent execution arrive in Phase 5. No model API is called here.
+The SDK provides a typed gRPC Client for a local Go runtime, generated protobuf
+bindings and three mock demos. See the repository's `docs/learning/phase-5.md`
+for server setup, operator credentials and transport limitations.
 
 From the repository root:
 
@@ -16,10 +17,10 @@ make package-python
 The distribution name is `aios-runtime-sdk`, with import name `aios_sdk`. The
 package uses a `src` layout and must be installed before importing it. Version
 metadata comes from the installed distribution rather than a duplicated constant.
-The `py.typed` marker is included in the wheel for future typed APIs.
+The `py.typed` marker and protobuf type stubs are included in the wheel.
 
 Python 3.11 is the minimum. CI checks 3.11 and 3.14; other newer versions are not
-claimed as validated. Phase 1 has no runtime dependencies. Development tools are
+claimed as validated. Runtime dependencies are grpcio and protobuf. Development tools are
 directly pinned in `requirements-dev.txt`; transitive versions are resolver-managed.
 The build backend is pinned in `pyproject.toml`.
 

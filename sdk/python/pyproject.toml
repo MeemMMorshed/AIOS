@@ -8,7 +8,7 @@ version = "0.1.0.dev0"
 description = "Python package foundation for an independent AIOS userspace runtime"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["grpcio==1.86.1", "protobuf==7.37.0"]
 
 [project.urls]
 Repository = "https://github.com/MeemMMorshed/AIOS"
@@ -20,7 +20,7 @@ aios-sdk = "aios_sdk.__main__:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-aios_sdk = ["py.typed"]
+aios_sdk = ["py.typed", "*.pyi"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -29,6 +29,7 @@ addopts = ["--import-mode=importlib", "-ra"]
 [tool.ruff]
 target-version = "py311"
 line-length = 100
+extend-exclude = ["runtime_pb2.py", "runtime_pb2_grpc.py", "runtime_pb2.pyi"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
