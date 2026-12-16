@@ -1,4 +1,4 @@
-// Command aiosd validates configuration and runs the Phase 2 mock demonstration.
+// Command aiosd validates configuration and runs the scheduled mock demonstration.
 package main
 
 import (
@@ -16,7 +16,7 @@ import (
 	"github.com/MeemMMorshed/AIOS/internal/config"
 )
 
-const version = "0.2.0-dev"
+const version = "0.3.0-dev"
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -41,7 +41,7 @@ func runContext(ctx context.Context, args []string, stdout, stderr io.Writer, lo
 	delay := flags.Duration("step-delay", 20*time.Millisecond, "mock step duration (requires --demo-mock)")
 	flags.Usage = func() {
 		fmt.Fprintln(flags.Output(), "Usage: aiosd [--version | --check-config | --demo-mock [--agents N --steps N --step-delay 20ms]]")
-		fmt.Fprintln(flags.Output(), "Phase 2: in-memory mock execution; no model providers or API server.")
+		fmt.Fprintln(flags.Output(), "Phase 3: scheduled in-memory mock execution; no model providers or API server.")
 		flags.PrintDefaults()
 	}
 	if err := flags.Parse(args); err != nil {
@@ -107,6 +107,8 @@ func runContext(ctx context.Context, args []string, stdout, stderr io.Writer, lo
 		"step_timeout": cfg.StepTimeout.String(), "shutdown_timeout": cfg.ShutdownTimeout.String(),
 		"token_budget": cfg.TokenBudget, "log_level": cfg.LogLevel,
 		"max_runs": cfg.MaxRuns, "history_limit": cfg.HistoryLimit,
+		"scheduling_policy":        cfg.SchedulingPolicy,
+		"simulated_token_capacity": cfg.SimulatedTokenCapacity,
 	}
 	encoder := json.NewEncoder(stdout)
 	encoder.SetIndent("", "  ")

@@ -35,7 +35,7 @@ func TestLoadOverrides(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Config{Workers: 2, QueueCapacity: 1, StepTimeout: 250 * time.Millisecond, ShutdownTimeout: time.Minute, TokenBudget: 0, LogLevel: "warn", MaxRuns: 7, HistoryLimit: 8}
+	want := Config{Workers: 2, QueueCapacity: 1, StepTimeout: 250 * time.Millisecond, ShutdownTimeout: time.Minute, TokenBudget: 0, LogLevel: "warn", MaxRuns: 7, HistoryLimit: 8, SimulatedTokenCapacity: 100}
 	if got != want {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
@@ -54,6 +54,7 @@ func TestLoadRejectsInvalidValues(t *testing.T) {
 		{"AIOS_TOKEN_BUDGET", "9223372036854775808"},
 		{"AIOS_LOG_LEVEL", ""}, {"AIOS_LOG_LEVEL", "INFO"},
 		{"AIOS_MAX_RUNS", "0"}, {"AIOS_HISTORY_LIMIT", "-1"},
+		{"AIOS_SCHEDULING_POLICY", "unknown"}, {"AIOS_SIMULATED_TOKEN_CAPACITY", "-1"}, {"AIOS_SIMULATED_TOKEN_CAPACITY", "bad"},
 	} {
 		t.Run(tc.key+"="+tc.value, func(t *testing.T) {
 			t.Parallel()

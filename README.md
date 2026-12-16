@@ -4,7 +4,7 @@ An independent, Go-based userspace runtime for managing autonomous agent executi
 scheduling, model access, budgets, and permissions. Python provides the agent SDK
 and demonstration workloads. The runtime itself is the product.
 
-**Status: Phase 2 core runtime.** The executable runs concurrent mock agents with
+**Status: Phase 3 scheduling.** The executable runs concurrent mock agents with
 validated lifecycle transitions, bounded workers/queues, and cooperative cancellation.
 It does not serve an API, invoke models, or persist state.
 See [implementation status](docs/implementation-status.md) for verified
@@ -39,7 +39,7 @@ the paper's inference-interruption mechanism.
 Requirements: Go **1.27.5**, Python **3.11 or newer** (CI targets 3.11 and 3.14),
 Make, and a C compiler for Go's race detector. Install Go from
 [the official downloads](https://go.dev/dl/) and follow its platform instructions.
-Docker, PostgreSQL, protoc, model credentials, and GPUs are unnecessary for Phase 2.
+Docker, PostgreSQL, protoc, model credentials, and GPUs are unnecessary for Phase 3.
 
 ```sh
 make setup-python
@@ -49,6 +49,7 @@ make build
 ./bin/aiosd --check-config
 AIOS_WORKERS=2 AIOS_TOKEN_BUDGET=0 ./bin/aiosd --check-config
 make demo
+AIOS_SCHEDULING_POLICY=rr make demo
 AIOS_WORKERS=2 AIOS_QUEUE_CAPACITY=1 ./bin/aiosd --demo-mock --agents 12 --steps 3 --step-delay 10ms
 .venv/bin/python -m aios_sdk --version
 ```
@@ -144,13 +145,13 @@ verified once this repository is pushed; the agent does not commit or push for y
 
 ## Benchmarks and known limits
 
-**No benchmark results exist.** The [benchmark protocol](docs/architecture/benchmarks.md)
-defines workloads, measurements, and reproducibility metadata. An executable
-scheduler harness arrives in Phase 3; inventing a reproduction command now would
-misrepresent progress.
+The [benchmark runner](benchmarks/README.md) provides seeded virtual-time workloads,
+raw observations, policy summaries, and Go selection microbenchmarks. These measure
+simulated scheduling and local selection overhead, not provider or GPU performance.
 
-Phase 2 uses a simple arrival queue; a worker retains a run across successful
-continuations. Replaceable scheduling policies and fairness are Phase 3 work.
+Phase 3 selects each step using FCFS, round robin, priority with aging, or token-aware
+selection. See [scheduling semantics](docs/learning/phase-3.md) for eligibility,
+continuation reservations, and fairness limitations.
 There are no provider integrations, security enforcement, or durable lifecycle
 storage. Budget fields are metadata, not enforced inference allowances yet.
 An uncooperative Go step cannot be forcibly killed; a shutdown timeout does not
@@ -169,6 +170,6 @@ microservices, and Kubernetes are outside the MVP.
 - [Roadmap and approval gates](docs/roadmap.md)
 - [Implementation and validation status](docs/implementation-status.md)
 
-The next phase is replaceable scheduling policies and scheduler benchmarks. It begins
+The next phase is centralized inference and resource accounting. It begins
 only after the user approves its concrete scope. A repository license has not yet
 been selected; research attribution does not grant a license to this project's code.

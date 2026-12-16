@@ -1,11 +1,33 @@
 # Implementation status
 
+## Phase 3 current delivery
+
+The user approved Phase 3. Implemented: shared policy interface, FCFS, per-agent RR,
+priority with aging, token-aware eligibility, step-boundary requeue, reserved
+continuation capacity, and explicit simulated token capacity. The runtime owns
+queue synchronization and atomically reserves active estimates before dispatch.
+Added policy tests, full-queue continuation and token-capacity integration tests,
+seeded simulator correctness tests, policy summaries and Go microbenchmarks.
+
+Policy configuration is `AIOS_SCHEDULING_POLICY`; simulated capacity has its own
+`AIOS_SIMULATED_TOKEN_CAPACITY` setting. This does not implement inference billing.
+See [scheduling notes](learning/phase-3.md) and [benchmarks](../benchmarks/README.md).
+Phase 4 remains unapproved. The sections below preserve the earlier delivery record.
+
+Validation: `make check` passed formatting, vet, Ruff, all Go race tests, all three
+Python tests, and both executable builds. The saved 25-agent seed-42 raw and summary
+results reproduce byte-for-byte. Selection microbenchmark output and environment
+notes are saved in `benchmarks/results/`. Hosted CI has not been run in this session.
+Local CLI smoke runs completed 12 agents with three steps under each policy, using
+two workers and external queue capacity one. CI now runs the same policy matrix
+and simulator summary. Relative links and code fences passed checks in 30 Markdown files.
+
 Updated: 2026-12-15 (America/Toronto).
 
 ## Phase 2 delivery
 
 The user explicitly approved Phase 2 on 2026-12-15. The in-memory core runtime is
-implemented. Phase 3 is proposed in the roadmap and remains unapproved.
+implemented. Phase 3 was subsequently approved and delivered as recorded above.
 
 | Item | State | Evidence |
 |---|---|---|
@@ -92,23 +114,24 @@ test failures have been suppressed.
 
 ## Not implemented
 
-Replaceable scheduler policies, fairness guarantees, inference budget enforcement,
+Wall-clock fairness guarantees, inference budget enforcement,
 providers, RPCs, Python runtime client methods, tools, authorization, context/memory
 managers, PostgreSQL, checkpoints, messages, model evaluations, telemetry exporters,
 dashboard, containers, and deployment are future work. Current queue/worker stats
 are local snapshots, not Prometheus/OpenTelemetry integration.
 
-No benchmark results, throughput claims, security guarantees, or crash-recovery
-claims are made. Budget, permissions, priority, and memory/checkpoint references
-are metadata. All state is lost on process exit. A Go step that ignores cancellation
-can outlive a shutdown call; Phase 2 does not sandbox arbitrary code. Terminal records
+Benchmark results cover simulated scheduling and policy selection overhead only;
+they do not establish production throughput, security, or crash recovery.
+Budget, permissions, and memory/checkpoint references remain metadata. Priority
+affects scheduling. All state is lost on process exit. A Go step that ignores cancellation
+can outlive a shutdown call; the runtime does not sandbox arbitrary code. Terminal records
 remain until process exit and count against the configured run-record limit.
-No package has been published and the agent made no commits or pushes during Phase 2.
+No package has been published. Phase 2 was committed and pushed on explicit user
+request; Phase 3 changes remain uncommitted.
 No project code license has been selected.
 
 ## Next gate
 
-Review and approve [Phase 3's concrete scope](roadmap.md#next-proposal-phase-3):
-replaceable scheduling policies, safe continuation admission, fake-clock fairness
-tests, and reproducible scheduler workloads/benchmarks. Later phases still require
+Review and approve [Phase 4's concrete scope](roadmap.md#next-proposal-phase-4):
+central inference accounting, provider adapters, limits, and failure tests. Later phases still require
 their own approval.

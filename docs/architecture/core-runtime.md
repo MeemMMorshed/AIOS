@@ -1,5 +1,9 @@
 # Implemented Phase 2 runtime
 
+Historical Phase 2 baseline: worker retention and queue accounting described below
+are superseded in Phase 3. Every continuation now returns to policy selection, with
+reserved continuation headroom. See [current scheduling behavior](../learning/phase-3.md).
+
 Phase 2 runs trusted Go mock steps in memory. It adds no model provider, tool access,
 network API, Python worker protocol, persistence, or scheduling-policy abstraction.
 The diagrams in other architecture documents describe the broader target system.

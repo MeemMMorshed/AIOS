@@ -5,9 +5,11 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"time"
 
 	"github.com/MeemMMorshed/AIOS/internal/config"
 	"github.com/MeemMMorshed/AIOS/internal/process"
+	"github.com/MeemMMorshed/AIOS/internal/scheduler"
 )
 
 var (
@@ -37,6 +39,8 @@ type Runtime struct {
 	processes *process.Manager
 	stepper   Stepper
 	queue     []string
+	policy    scheduler.Policy
+	readyAt   map[string]time.Time
 	active    map[string]context.CancelFunc
 	closing   bool
 	wake      chan struct{}
@@ -57,6 +61,11 @@ func New(cfg config.Config, stepper Stepper) (*Runtime, error) {
 		return nil, err
 	}
 	r := &Runtime{cfg: cfg, processes: manager, stepper: stepper, active: make(map[string]context.CancelFunc), wake: make(chan struct{}, 1), stop: make(chan struct{}), changed: make(chan struct{}), done: make(chan struct{})}
+	r.policy, err = scheduler.New(cfg.SchedulingPolicy, time.Second)
+	if err != nil {
+		return nil, err
+	}
+	r.readyAt = make(map[string]time.Time)
 	var workers sync.WaitGroup
 	workers.Add(cfg.Workers)
 	for range cfg.Workers {
@@ -82,6 +91,9 @@ func (r *Runtime) Register(spec process.Spec) (process.ACB, error) {
 	if r.closing {
 		return process.ACB{}, ErrClosed
 	}
+	if spec.EstimatedTokens < 0 || (r.cfg.SchedulingPolicy == "token" && spec.EstimatedTokens > r.cfg.SimulatedTokenCapacity) {
+		return process.ACB{}, errors.New("simulated token demand exceeds capacity or is negative")
+	}
 	a, err := r.processes.Register(spec)
 	if err == nil {
 		r.signal()
@@ -106,7 +118,7 @@ func (r *Runtime) enqueue(id string, from process.State, change func(string) (pr
 	}
 	// A pending pause consumes a Wake without adding runnable work.
 	willQueue := !(from == process.Waiting && a.PauseRequested)
-	if willQueue && len(r.queue) >= r.cfg.QueueCapacity {
+	if willQueue && (len(r.queue) >= r.cfg.QueueCapacity || len(r.queue)+len(r.active) >= r.cfg.QueueCapacity+r.cfg.Workers) {
 		return process.ACB{}, ErrQueueFull
 	}
 	a, err = change(id)
@@ -115,6 +127,7 @@ func (r *Runtime) enqueue(id string, from process.State, change func(string) (pr
 	}
 	if a.State == process.Ready {
 		r.queue = append(r.queue, id)
+		r.readyAt[id] = time.Now()
 	}
 	r.signal()
 	return a, nil
@@ -133,6 +146,7 @@ func (r *Runtime) Wake(id string) (process.ACB, error) {
 func (r *Runtime) removeQueued(id string) {
 	for i, queued := range r.queue {
 		if queued == id {
+			delete(r.readyAt, id)
 			copy(r.queue[i:], r.queue[i+1:])
 			r.queue[len(r.queue)-1] = ""
 			r.queue = r.queue[:len(r.queue)-1]
@@ -232,6 +246,7 @@ func (r *Runtime) Shutdown(ctx context.Context) error {
 			}
 		}
 		r.queue = nil
+		clear(r.readyAt)
 		r.signal()
 	}
 	r.mu.Unlock()
@@ -263,7 +278,33 @@ func (r *Runtime) take() (context.Context, context.CancelFunc, process.ACB, bool
 			return nil, nil, process.ACB{}, false
 		}
 		if len(r.queue) > 0 {
-			id := r.queue[0]
+			work := make([]scheduler.Work, 0, len(r.queue))
+			capacity := r.cfg.SimulatedTokenCapacity
+			if r.cfg.SchedulingPolicy == "token" {
+				for id := range r.active {
+					a, _ := r.processes.Get(id)
+					capacity -= a.EstimatedTokens
+				}
+			}
+			for _, id := range r.queue {
+				a, _ := r.processes.Get(id)
+				tokens := int64(0)
+				if r.cfg.SchedulingPolicy == "token" {
+					tokens = a.EstimatedTokens
+				}
+				work = append(work, scheduler.Work{ID: id, Agent: a.AgentID, Priority: a.Priority, Tokens: tokens, ReadyAt: r.readyAt[id]})
+			}
+			selected := r.policy.Select(work, time.Now(), capacity)
+			if selected < 0 {
+				r.mu.Unlock()
+				select {
+				case <-r.stop:
+					return nil, nil, process.ACB{}, false
+				case <-r.wake:
+				}
+				continue
+			}
+			id := r.queue[selected]
 			r.removeQueued(id)
 			// Queue mutation and every lifecycle control share mu, so a queued
 			// entry is necessarily Ready. A violation is an internal invariant bug.
@@ -345,16 +386,10 @@ func (r *Runtime) execute(ctx context.Context, a process.ACB) {
 			next, _ = r.processes.Cancel(a.RunID)
 		}
 		if next.State == process.Ready {
-			// Phase 2 retains the worker across cooperative continuations. Phase 3
-			// will replace this dispatch rule with tested scheduling policies.
-			a, finishErr = r.processes.Dispatch(a.RunID)
-			if finishErr != nil {
-				r.mu.Unlock()
-				panic("runtime continuation invariant violated")
-			}
-			r.signal()
-			r.mu.Unlock()
-			continue
+			// Each active run reserves one continuation slot. Returning it never
+			// blocks on external admission, even when the waiting queue is full.
+			r.queue = append(r.queue, a.RunID)
+			r.readyAt[a.RunID] = time.Now()
 		}
 		delete(r.active, a.RunID)
 		r.signal()

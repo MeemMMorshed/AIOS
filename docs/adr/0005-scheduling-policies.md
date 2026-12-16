@@ -2,6 +2,13 @@
 
 Status: accepted. Phase: 3.
 
+Implementation: the runtime owns the engine's queue and synchronization. Policies
+implement only Select over immutable candidate snapshots, with selection and
+dispatch serialized together. Active runs reserve continuation headroom; external
+admission is capped separately. Priority/token policies promote the oldest eligible
+request after one second. Simulated concurrent token capacity is separate from
+per-agent token budgets. See the Phase 3 learning notes for exact semantics.
+
 **Problem.** Comparing algorithms is unreliable if each policy implements its own
 worker pool, cancellation, or resource accounting.
 

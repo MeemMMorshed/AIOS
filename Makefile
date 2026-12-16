@@ -19,6 +19,11 @@ setup-python:
 
 build:
 	$(GO) build -trimpath -o bin/aiosd ./cmd/aiosd
+	$(GO) build -trimpath -o bin/aiosbench ./cmd/aiosbench
+
+.PHONY: bench
+bench:
+	$(GO) test ./internal/scheduler -run '^$$' -bench . -benchmem
 
 run:
 	$(GO) run ./cmd/aiosd --check-config

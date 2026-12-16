@@ -28,6 +28,13 @@ disable TLS verification. There is no need to modify system Python for this proj
 
 ## Configuration contract
 
+Phase 3 adds `AIOS_SCHEDULING_POLICY` (`fcfs`, `rr`, `priority`, `token`; empty defaults
+to FCFS) and `AIOS_SIMULATED_TOKEN_CAPACITY` (nonnegative int64, default 100).
+The latter bounds concurrent estimated demand in token mode, independently of
+future per-agent billing. Ready plus active runs are bounded by QueueCapacity +
+Workers: active runs reserve continuation slots, so ready count can temporarily
+exceed the external admission threshold. See [details](learning/phase-3.md).
+
 Precedence is environment over defaults. Only the variables below are read.
 Explicit empty values are invalid; missing variables keep defaults. Unknown
 environment variables are ignored. No credentials belong in this configuration.
@@ -55,7 +62,7 @@ provider settings, and scheduler selection will be introduced with their consume
 AIOS_WORKERS=2 AIOS_STEP_TIMEOUT=500ms ./bin/aiosd --check-config
 ```
 
-The output contains only the eight documented settings. Durations are strings.
+The output contains the ten documented settings. Durations are strings.
 Malformed configuration prints diagnostics to stderr and exits 2 without success
 output. `--version` and help are usable even when environment configuration is invalid.
 There are no config files or command-line configuration overrides yet.

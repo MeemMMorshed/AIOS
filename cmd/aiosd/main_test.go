@@ -61,7 +61,7 @@ func TestConfigOutputIsJSONAndDoesNotExposeUnknownEnvironment(t *testing.T) {
 	if code != 0 || json.Unmarshal(stdout.Bytes(), &got) != nil {
 		t.Fatalf("expected JSON, got %s; stderr: %s", stdout.String(), stderr.String())
 	}
-	if len(got) != 8 || strings.Contains(stdout.String(), "test-secret") {
+	if len(got) != 10 || strings.Contains(stdout.String(), "test-secret") {
 		t.Fatalf("unexpected config fields: %v", got)
 	}
 }

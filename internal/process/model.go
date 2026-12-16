@@ -4,6 +4,7 @@ import "time"
 
 // Spec is registration metadata, not an authorization grant enforced in Phase 2.
 type Spec struct {
+	EstimatedTokens       int64    `json:"estimated_tokens"`
 	Name                  string   `json:"name"`
 	Type                  string   `json:"type"`
 	ParentAgentID         string   `json:"parent_agent_id,omitempty"`

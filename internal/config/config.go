@@ -10,27 +10,30 @@ import (
 
 // Config is a value snapshot. Consumers must not share mutable configuration.
 type Config struct {
-	Workers         int
-	QueueCapacity   int
-	StepTimeout     time.Duration
-	ShutdownTimeout time.Duration
-	TokenBudget     int64
-	LogLevel        string
-	MaxRuns         int
-	HistoryLimit    int
+	Workers                int
+	QueueCapacity          int
+	StepTimeout            time.Duration
+	ShutdownTimeout        time.Duration
+	TokenBudget            int64
+	LogLevel               string
+	MaxRuns                int
+	HistoryLimit           int
+	SchedulingPolicy       string
+	SimulatedTokenCapacity int64
 }
 
 // Defaults returns an independent configuration with conservative local limits.
 func Defaults() Config {
 	return Config{
-		Workers:         4,
-		QueueCapacity:   64,
-		StepTimeout:     30 * time.Second,
-		ShutdownTimeout: 10 * time.Second,
-		TokenBudget:     10000,
-		LogLevel:        "info",
-		MaxRuns:         1024,
-		HistoryLimit:    256,
+		Workers:                4,
+		QueueCapacity:          64,
+		StepTimeout:            30 * time.Second,
+		ShutdownTimeout:        10 * time.Second,
+		TokenBudget:            10000,
+		LogLevel:               "info",
+		MaxRuns:                1024,
+		HistoryLimit:           256,
+		SimulatedTokenCapacity: 100,
 	}
 }
 
@@ -78,8 +81,18 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 		}
 		cfg.TokenBudget = n
 	}
+	if value, present := lookup("AIOS_SIMULATED_TOKEN_CAPACITY"); present {
+		n, err := strconv.ParseInt(value, 10, 64)
+		if err != nil {
+			return Config{}, errors.New("AIOS_SIMULATED_TOKEN_CAPACITY must be a 64-bit integer")
+		}
+		cfg.SimulatedTokenCapacity = n
+	}
 	if value, present := lookup("AIOS_LOG_LEVEL"); present {
 		cfg.LogLevel = value
+	}
+	if value, present := lookup("AIOS_SCHEDULING_POLICY"); present {
+		cfg.SchedulingPolicy = value
 	}
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err
@@ -90,6 +103,14 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 // Validate also protects callers that construct Config directly.
 func (c Config) Validate() error {
 	var problems []error
+	if c.SimulatedTokenCapacity < 0 {
+		problems = append(problems, errors.New("AIOS_SIMULATED_TOKEN_CAPACITY must be nonnegative"))
+	}
+	switch c.SchedulingPolicy {
+	case "", "fcfs", "rr", "priority", "token":
+	default:
+		problems = append(problems, errors.New("AIOS_SCHEDULING_POLICY must be fcfs, rr, priority, or token"))
+	}
 	if c.Workers <= 0 {
 		problems = append(problems, errors.New("AIOS_WORKERS must be positive"))
 	}

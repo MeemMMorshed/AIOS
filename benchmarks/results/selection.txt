@@ -1,0 +1,11 @@
+/Users/meemmorshed/AIOS/.tools/go/bin/go test ./internal/scheduler -run '^$' -bench . -benchmem
+goos: darwin
+goarch: arm64
+pkg: github.com/MeemMMorshed/AIOS/internal/scheduler
+cpu: Apple M1
+BenchmarkSelection/fcfs-8         	  449266	      2678 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSelection/rr-8           	  226711	      5492 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSelection/priority-8     	  431778	      2878 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSelection/token-8        	  439662	      2712 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/MeemMMorshed/AIOS/internal/scheduler	6.384s

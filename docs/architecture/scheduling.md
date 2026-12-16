@@ -1,9 +1,9 @@
 # Scheduling and concurrency
 
-Status: Phase 2 implements bounded workers and an arrival queue. A worker retains
-its run across Ready continuations until completion, pause, wait, or cancellation.
-The policy interface and algorithms below remain Phase 3 design. See the
-[current dispatch behavior](core-runtime.md).
+Status: Phase 3 implements all four policies and step-boundary dispatch. The runtime
+owns queue mutation and synchronization; `scheduler.Policy.Select` is the compiled
+selection interface. The fuller interface below is a design direction, not an
+additional implemented API. See [current behavior](../learning/phase-3.md).
 
 ## Engine and policy
 

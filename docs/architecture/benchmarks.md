@@ -1,7 +1,8 @@
 # Benchmark and evaluation protocol
 
-Status: methodology only. No benchmark executable or results exist in Phase 2.
-Build the scheduler harness in Phase 3, then extend experiments in Phase 10.
+Status: Phase 3 implements a seeded single-worker virtual-time runner and policy
+microbenchmarks; see [commands and observations](../../benchmarks/README.md).
+The broader experiment suite below remains planned for Phase 10.
 
 ## Reproducibility
 
