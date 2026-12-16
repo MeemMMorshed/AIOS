@@ -1,4 +1,4 @@
-# Phase 4: central inference foundation
+# Phase 4: central inference
 
 The inference manager reserves aggregate token and integer cost allowances under
 a mutex before invoking a provider. Provider calls run outside the mutex. Concurrent
@@ -27,9 +27,31 @@ Sources: [OpenAI chat reference](https://developers.openai.com/api/reference/res
 
 Bounds are supplied by trusted application code; they are not calculated by a
 tokenizer or price catalog. Consequently this is admission accounting, not an
-independent guarantee about provider invoices. Streaming, per-agent ledgers,
-durable reconciliation, runtime action integration and provider fallback remain
-unfinished Phase 4 work. The runtime still executes mock steps. Phase 5 is not started.
+independent guarantee about provider invoices. Streaming, durable reconciliation,
+automatic price discovery and provider fallback are outside this initial text-call
+delivery. Phase 5 is not started.
+
+Per-agent accounts reserve and settle under the same mutex as the global ledger.
+Registering an existing identity never replenishes it, including after a restart.
+Use `Account(agentID)` for remaining allowance and active requests. Accounts are
+retained for the lifetime of the manager; runtime use is bounded by MaxRuns.
+The standalone `Complete` API permits an empty identity for trusted host calls.
+The runtime `InferenceStep` always overrides it with the ACB agent identity and
+uses the ACB token/financial budgets to create the account. All cost allowances
+in a manager must use the same currency and integer units.
+
+`InferenceStep` accepts trusted Prepare/Accept callbacks: Prepare builds the request
+and conservative bounds; Accept consumes its response and chooses Ready, Waiting,
+or Completed. Runtime cancellation reaches the provider through the step context.
+Admission failures become failed steps, with no automatic whole-agent replay.
+ACB consumption fields are not a billing view; query the inference ledger instead.
+This synchronous integration occupies a worker during inference. Asynchronous RPC
+execution and releasing workers during remote waits belong to the next integration.
+
+Validation covers per-agent isolation, retained uncertainty, non-replenishing
+registration, rate admission, panic/deadline capacity release, reservation violations,
+safe retries and the runtime lifecycle through budget exhaustion. HTTP transport
+fixtures verify both text protocols without external calls.
 
 The channel-based concurrency test holds a provider call open while another request
 attempts to spend the same budget, then cancels it and checks retained uncertainty.

@@ -40,3 +40,19 @@ func TestHTTPContracts(t *testing.T) {
 		}
 	}
 }
+
+func TestHTTPFailuresKeepUsageUnknown(t *testing.T) {
+	for _, tc := range []struct {
+		status int
+		body   string
+	}{{429, `{"error":"private"}`}, {500, `server failure`}, {200, `not json`}, {200, `{"choices":[]}`}} {
+		p, _ := NewHTTP("https://example.invalid/chat", "", false)
+		p.client.Transport = roundTrip(func(*http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: tc.status, Body: io.NopCloser(strings.NewReader(tc.body))}, nil
+		})
+		out, e := p.Complete(context.Background(), Request{Model: "test", MaxTokens: 1})
+		if e == nil || out.UsageKnown || strings.Contains(e.Error(), "private") {
+			t.Fatal(out, e)
+		}
+	}
+}

@@ -1,13 +1,19 @@
 # Implementation status
 
-## Phase 4 in progress
+## Phase 4 delivery
 
 User approved the next phase. Added an aggregate inference manager with atomic
 token/cost reservations, concurrency and request-spacing admission, deadlines,
 bounded safe retries, conservative unknown usage handling, text HTTP adapters,
-and `aiosinfer`. Fake-provider and HTTP transport tests require no network or paid
-calls. See [scope and remaining work](learning/phase-4.md). This is a foundation;
-per-agent accounting and runtime integration remain unfinished. Phase 5 is unapproved.
+and `aiosinfer`. Per-agent accounts and synchronous runtime inference steps now
+share the central admission path. Fake-provider and HTTP transport tests require
+no network or paid calls. See [scope and limitations](learning/phase-4.md).
+Phase 5 is unapproved. ACB usage counters are not the inference ledger; query
+manager account snapshots for remaining budgets.
+
+Validation: `make check` passed Go formatting/vet, Ruff, all Go race tests, three
+Python tests, and all three binary builds. Additional HTTP failure fixtures passed
+under the race detector. No live provider calls were made.
 
 ## Phase 3 current delivery
 

@@ -1,6 +1,8 @@
 # Inference, context, and memory
 
-Status: design for Phases 4 and 6. No providers or inference budgets are enforced in Phase 2.
+Status: Phase 4 implements non-streaming text providers, aggregate/per-agent
+reservations and synchronous runtime integration. See [delivery details](../learning/phase-4.md).
+The broader streaming, routing, context and memory contracts below remain design.
 
 ## Central model access
 
