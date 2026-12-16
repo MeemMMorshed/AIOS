@@ -9,7 +9,7 @@ phases; do not commit, push, publish, or provision paid infrastructure automatic
 | 1 | Architecture, Go bootstrap/config, Python packaging, tooling and CI | Build, config/CLI tests, package checks, docs | Complete |
 | 2 | ACB, lifecycle, Process Manager, mock steps, bounded workers | Transition table, concurrent cancellation, race tests | Approved and implemented; see status document |
 | 3 | FCFS, RR, priority/aging, token-aware, backpressure | Policy tests and first reproducible scheduler benchmark | Approved and implemented |
-| 4 | Central inference and provider adapters | Reservations, limits, retries, provider failure tests | Planned |
+| 4 | Central inference and provider adapters | Reservations, limits, retries, provider failure tests | In progress: aggregate manager and text adapters implemented; see learning notes |
 | 5 | gRPC SDK and three demos; basic authorized read-only tools | Go/Python integration and controlled end-to-end tasks | Planned |
 | 6 | Context strategies and durable private memory | Context invariants, PostgreSQL and isolation tests | Planned |
 | 7 | MCP, quotas, approvals, audit | Authorization and adversarial integration tests | Planned |
@@ -80,7 +80,7 @@ cancellation and queue pressure, bounded workers/queues across requeue, Go race 
 and recorded benchmark commands/configurations/raw observations for identical seeded
 workloads. No assumption that one policy wins. The user approved Phase 3.
 
-## Next proposal: Phase 4
+## Approved and in progress: Phase 4
 
 Build `internal/inference/` with provider interfaces, fake-provider tests, atomic
 token/cost reservations, concurrency/rate limits, timeouts, classified errors, and
@@ -89,4 +89,5 @@ contract works. Update configuration, CLI, ADRs and learning notes. Deterministi
 tests must cover overspending races, uncertain usage, cancellation and capacity
 release. Real provider tests remain opt-in and financially bounded. Provider
 requests consume centrally managed allowances; simulated scheduler demands remain
-distinct from measured provider usage. Phase 4 needs separate approval.
+distinct from measured provider usage. The user approved Phase 4. See
+[delivery and remaining scope](learning/phase-4.md).

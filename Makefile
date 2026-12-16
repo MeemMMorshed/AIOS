@@ -20,6 +20,7 @@ setup-python:
 build:
 	$(GO) build -trimpath -o bin/aiosd ./cmd/aiosd
 	$(GO) build -trimpath -o bin/aiosbench ./cmd/aiosbench
+	$(GO) build -trimpath -o bin/aiosinfer ./cmd/aiosinfer
 
 .PHONY: bench
 bench:
