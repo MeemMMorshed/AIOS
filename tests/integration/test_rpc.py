@@ -56,7 +56,12 @@ def test_auth_deadline_and_controls(client):
         client.stub.Wait(
             pb.RunRequest(run_id=agent.run_id), timeout=0.01, metadata=client.metadata
         )
-    assert expired.value.code() == grpc.StatusCode.DEADLINE_EXCEEDED
+    # At the deadline, the server's HTTP/2 stream reset can reach the client
+    # before its local deadline fires. Python gRPC reports that as CANCELLED.
+    assert expired.value.code() in (
+        grpc.StatusCode.DEADLINE_EXCEEDED,
+        grpc.StatusCode.CANCELLED,
+    )
     assert client.status(agent.run_id).state == "Created"
     assert client.cancel(agent.run_id).state == "Cancelled"
     assert client.wait(agent.run_id).state == "Cancelled"

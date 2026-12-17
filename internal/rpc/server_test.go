@@ -47,9 +47,11 @@ func TestAuthorizationLifecycleAndDeadline(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	short, stop := context.WithTimeout(ctx, time.Millisecond)
+	// Check the handler's status mapping without racing a transport stream reset.
+	expired, stop := context.WithDeadline(ctx, time.Now().Add(-time.Second))
 	defer stop()
-	if _, e = client.Wait(short, &pb.RunRequest{RunId: a.RunId}); status.Code(e) != codes.DeadlineExceeded {
+	handler := &Server{runtime: r}
+	if _, e = handler.Wait(expired, &pb.RunRequest{RunId: a.RunId}); status.Code(e) != codes.DeadlineExceeded {
 		t.Fatal(e)
 	}
 	for _, action := range []pb.Action{pb.Action_START} {
