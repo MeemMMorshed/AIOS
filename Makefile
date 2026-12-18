@@ -24,6 +24,11 @@ build:
 	$(GO) build -trimpath -o bin/aiosrpc ./cmd/aiosrpc
 
 .PHONY: generate test-integration
+.PHONY: test-postgres
+test-postgres:
+	@test -n "$$AIOS_TEST_POSTGRES_DSN" || { echo 'Set AIOS_TEST_POSTGRES_DSN to a test database'; exit 1; }
+	$(GO) test -race -count=1 ./internal/memory ./internal/runtime
+
 generate:
 	GOBIN=$(CURDIR)/.tools/bin $(GO) install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
 	GOBIN=$(CURDIR)/.tools/bin $(GO) install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.2

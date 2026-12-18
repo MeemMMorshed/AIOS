@@ -4,7 +4,8 @@ An independent, Go-based userspace runtime for managing autonomous agent executi
 scheduling, model access, budgets, and permissions. Python provides the agent SDK
 and demonstration workloads. The runtime itself is the product.
 
-**Status: Phase 5 local control API.** See the [Go/Python API guide](docs/learning/phase-5.md)
+**Status: Phase 6 context and memory.** See the [context and memory guide](docs/learning/phase-6.md)
+and the [Go/Python API guide](docs/learning/phase-5.md)
 for authenticated gRPC control and three demos. The executable runs concurrent mock agents with
 validated lifecycle transitions, bounded workers/queues, and cooperative cancellation.
 It does not serve an API, invoke models, or persist state.

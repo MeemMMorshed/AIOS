@@ -11,7 +11,7 @@ phases; do not commit, push, publish, or provision paid infrastructure automatic
 | 3 | FCFS, RR, priority/aging, token-aware, backpressure | Policy tests and first reproducible scheduler benchmark | Approved and implemented |
 | 4 | Central inference and provider adapters | Reservations, limits, retries, provider failure tests | Complete for bounded non-streaming text calls; see learning notes |
 | 5 | gRPC control SDK and three demos; authorized runtime reads | Go/Python integration and controlled end-to-end tasks | Implemented; local operator control scope |
-| 6 | Context strategies and durable private memory | Context invariants, PostgreSQL and isolation tests | Planned |
+| 6 | Context strategies and durable private memory | Context invariants, PostgreSQL and isolation tests | Approved and implemented |
 | 7 | MCP, quotas, approvals, audit | Authorization and adversarial integration tests | Planned |
 | 8 | Journal, checkpoints, leases, recovery | Crash injection and uncertain-effect handling | Planned |
 | 9 | Messaging and bounded delegation | Duplicate delivery, budgets, collaborative demo | Planned |

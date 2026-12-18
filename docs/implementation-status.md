@@ -1,5 +1,23 @@
 # Implementation status
 
+## Phase 6 delivery
+
+The user approved Phase 6. Implemented group-preserving context selection, pinned
+instructions and output reserves, central inference summarization, authorized
+retrieval reconstruction, PostgreSQL working/episodic records, read grants,
+expiry filtering and optimistic revisions. Runtime ContextStep persists each run's
+conversation and uses the central inference budget. See [Phase 6 notes](learning/phase-6.md).
+SQL state is scoped by trusted runtime agent identity. Retrieval uses substring
+matching, and the provided byte counter is a heuristic. Summary quality remains
+dependent on the selected model. Phase 7 requires approval.
+
+Validation passed `make check`, PostgreSQL memory and runtime tests with the Go race
+detector, and `make audit`. The database tests ran against an isolated local PostgreSQL 14.19 cluster,
+including every context strategy through ContextStep. CI now provisions PostgreSQL
+17 and runs `make test-postgres`. Hosted execution of these changes remains pending.
+The initial sandbox denied PostgreSQL shared memory creation, and the authorized
+isolated test cluster subsequently initialized and ran successfully.
+
 ## Phase 5 delivery
 
 Implemented versioned protobuf/gRPC local operator control, generated Go/Python

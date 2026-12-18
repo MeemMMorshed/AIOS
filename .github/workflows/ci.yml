@@ -16,6 +16,20 @@ jobs:
   go:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: aios_test
+          POSTGRES_PASSWORD: aios_test
+          POSTGRES_DB: aios_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U aios_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -25,6 +39,9 @@ jobs:
           go-version-file: go.mod
           cache: false
       - run: make lint-go test-go build
+      - run: make test-postgres
+        env:
+          AIOS_TEST_POSTGRES_DSN: postgres://aios_test:aios_test@127.0.0.1:5432/aios_test?sslmode=disable
       - run: |
           ./bin/aiosd --version
           ./bin/aiosd --check-config

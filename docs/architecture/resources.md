@@ -2,7 +2,9 @@
 
 Status: Phase 4 implements non-streaming text providers, aggregate/per-agent
 reservations and synchronous runtime integration. See [delivery details](../learning/phase-4.md).
-The broader streaming, routing, context and memory contracts below remain design.
+Phase 6 implements context selection and PostgreSQL memory through ContextStep.
+See [context and memory delivery](../learning/phase-6.md). Streaming, advanced
+routing and semantic retrieval remain design.
 
 ## Central model access
 
