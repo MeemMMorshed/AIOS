@@ -1,7 +1,9 @@
 # Security and tool execution
 
-Status: design; Phase 2 exposes no API and runs no tools. Basic checks arrive with
-the first SDK integration, before broader MCP and approval support in Phase 7.
+Status: implemented for trusted host tool execution in `internal/tools` and
+`runtime.ToolStep`. See [delivery and limitations](../learning/phase-7.md).
+The gRPC SDK remains a local operator control API; it does not expose tool calls
+or approval management to remote workers.
 
 ## Threat model
 
@@ -62,7 +64,7 @@ network by default, controlled filesystem mounts, no sensitive host paths, and n
 Docker socket. Container isolation has limits and is not a complete security proof.
 Keep this feature outside the MVP rather than implying that SDK conventions isolate code.
 
-Tests will cover spoofed identities, unauthorized tools/resources, foreign memory,
+Tests cover spoofed identities, unauthorized tools/resources, foreign memory,
 malformed arguments, quota races, replayed approvals, prompt-injected tool requests,
 and filesystem escapes. Validate enforcement using deterministic requests, not only
 LLM-generated attacks. See [tool-security ADR](../adr/0009-tool-security.md).

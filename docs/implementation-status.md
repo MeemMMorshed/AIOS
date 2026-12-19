@@ -1,5 +1,26 @@
 # Implementation status
 
+## Tool execution delivery
+
+The user approved the next milestone. Implemented a host-owned tool registry,
+explicit grants, per-principal quotas, concurrency limits, one-use exact-operation
+approvals, bounded audit records, calculator and confined file reads. ToolStep
+binds calls to runtime identities and releases workers during approval waiting.
+Configured MCP servers support bounded HTTP JSON/SSE responses, lifecycle/session
+handling, reviewed discovery and pinned schemas. See [tool execution notes](learning/phase-7.md).
+
+Validation passed `make check`, including Go race tests, Python package tests and
+five executable builds. `make test-tools-integration demo-tools` passed with a real
+loopback MCP fixture and the Waiting → approval → Completed demo. The sandbox first
+denied the test listener; the authorized local-network rerun succeeded. CI now runs
+the MCP integration test and demo. Hosted CI results have not been verified for this delivery.
+
+Policy, approvals, replay records, quotas and audit remain in memory. MCP scope is
+bounded Streamable HTTP without stdio, OAuth, resumption or server-initiated requests.
+Tool schemas need trusted host validators. There are no tool/approval RPCs for remote
+workers. The broader Python-worker MVP gap remains; journal/recovery work requires
+the next milestone's approval.
+
 ## Phase 6 delivery
 
 The user approved Phase 6. Implemented group-preserving context selection, pinned
@@ -9,7 +30,7 @@ expiry filtering and optimistic revisions. Runtime ContextStep persists each run
 conversation and uses the central inference budget. See [Phase 6 notes](learning/phase-6.md).
 SQL state is scoped by trusted runtime agent identity. Retrieval uses substring
 matching, and the provided byte counter is a heuristic. Summary quality remains
-dependent on the selected model. Phase 7 requires approval.
+dependent on the selected model. Tool execution was added in the subsequent milestone.
 
 Validation passed `make check`, PostgreSQL memory and runtime tests with the Go race
 detector, and `make audit`. The database tests ran against an isolated local PostgreSQL 14.19 cluster,
@@ -25,7 +46,7 @@ bindings, a typed Python client, three mock demos, token authorization on every
 RPC, payload/deadline limits and integration CI. See [Phase 5 notes](learning/phase-5.md).
 This is control submission of server-owned programs, not remote Python execution.
 The broader MVP remains incomplete until worker and inference submission are wired.
-Phase 6 has not been approved.
+Context and private memory were added in the subsequent milestone.
 
 Local validation: `make check` passed formatting, vet, Go race tests, three Python
 package tests and four binary builds. Five real Go/Python integration tests passed;
@@ -43,7 +64,7 @@ bounded safe retries, conservative unknown usage handling, text HTTP adapters,
 and `aiosinfer`. Per-agent accounts and synchronous runtime inference steps now
 share the central admission path. Fake-provider and HTTP transport tests require
 no network or paid calls. See [scope and limitations](learning/phase-4.md).
-Phase 5 is unapproved. ACB usage counters are not the inference ledger; query
+ACB usage counters are not the inference ledger; query
 manager account snapshots for remaining budgets.
 
 Validation: `make check` passed Go formatting/vet, Ruff, all Go race tests, three

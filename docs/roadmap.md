@@ -12,7 +12,7 @@ phases; do not commit, push, publish, or provision paid infrastructure automatic
 | 4 | Central inference and provider adapters | Reservations, limits, retries, provider failure tests | Complete for bounded non-streaming text calls; see learning notes |
 | 5 | gRPC control SDK and three demos; authorized runtime reads | Go/Python integration and controlled end-to-end tasks | Implemented; local operator control scope |
 | 6 | Context strategies and durable private memory | Context invariants, PostgreSQL and isolation tests | Approved and implemented |
-| 7 | MCP, quotas, approvals, audit | Authorization and adversarial integration tests | Planned |
+| 7 | MCP, quotas, approvals, audit | Authorization and adversarial integration tests | Implemented for trusted host tool execution and bounded MCP HTTP; see learning notes |
 | 8 | Journal, checkpoints, leases, recovery | Crash injection and uncertain-effect handling | Planned |
 | 9 | Messaging and bounded delegation | Duplicate delivery, budgets, collaborative demo | Planned |
 | 10 | Full evaluation and measured optimization | Versioned datasets, raw results, experiment report | Planned |
@@ -35,6 +35,16 @@ The MVP uses in-memory state and does not claim crash recovery. More advanced co
 MCP, semantic memory, delegation, dashboards, and deployment follow the stable core.
 No transformer implementation, KV-cache manipulation, GPU scheduling, Redis, or
 microservices are introduced solely to expand the technology list.
+
+## Approved and implemented: Phase 7
+
+The user approved the next milestone. Added a shared tool executor, immutable
+registry, host-managed grants, exact-operation approvals, quotas, bounded audit
+history, calculator and root-confined file reads. Runtime ToolStep releases workers
+while approval is pending. MCP HTTP sessions support bounded JSON/SSE responses,
+reviewed discovery and pinned schemas. CI runs the real loopback MCP fixture and
+approval demo. See [delivery, verification and limits](learning/phase-7.md).
+Phase 8 remains a separate approval gate.
 
 ## Approved and implemented: Phase 2
 
