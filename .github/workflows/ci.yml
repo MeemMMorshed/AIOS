@@ -39,6 +39,7 @@ jobs:
           go-version-file: go.mod
           cache: false
       - run: make lint-go test-go build
+      - run: make test-tools-integration demo-tools
       - run: make test-postgres
         env:
           AIOS_TEST_POSTGRES_DSN: postgres://aios_test:aios_test@127.0.0.1:5432/aios_test?sslmode=disable

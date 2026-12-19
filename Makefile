@@ -22,6 +22,14 @@ build:
 	$(GO) build -trimpath -o bin/aiosbench ./cmd/aiosbench
 	$(GO) build -trimpath -o bin/aiosinfer ./cmd/aiosinfer
 	$(GO) build -trimpath -o bin/aiosrpc ./cmd/aiosrpc
+	$(GO) build -trimpath -o bin/aiostools ./cmd/aiostools
+
+.PHONY: test-tools-integration demo-tools
+test-tools-integration:
+	AIOS_TEST_MCP_HTTP=1 $(GO) test -race -count=1 ./internal/tools ./internal/runtime
+
+demo-tools:
+	$(GO) run ./cmd/aiostools --approve
 
 .PHONY: generate test-integration
 .PHONY: test-postgres
