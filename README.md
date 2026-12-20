@@ -4,7 +4,8 @@ An independent, Go-based userspace runtime for managing autonomous agent executi
 scheduling, model access, budgets, and permissions. Python provides the agent SDK
 and demonstration workloads. The runtime itself is the product.
 
-**Status: controlled tools, approvals and MCP integration.** See the [tool execution guide](docs/learning/phase-7.md),
+**Status: opt-in durable execution and recovery.** See the [recovery guide](docs/learning/phase-8.md),
+the [tool execution guide](docs/learning/phase-7.md),
 the [context and memory guide](docs/learning/phase-6.md)
 and the [Go/Python API guide](docs/learning/phase-5.md)
 for authenticated gRPC control and three demos. The `aiosd` executable runs concurrent mock agents with

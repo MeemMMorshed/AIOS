@@ -13,7 +13,7 @@ phases; do not commit, push, publish, or provision paid infrastructure automatic
 | 5 | gRPC control SDK and three demos; authorized runtime reads | Go/Python integration and controlled end-to-end tasks | Implemented; local operator control scope |
 | 6 | Context strategies and durable private memory | Context invariants, PostgreSQL and isolation tests | Approved and implemented |
 | 7 | MCP, quotas, approvals, audit | Authorization and adversarial integration tests | Implemented for trusted host tool execution and bounded MCP HTTP; see learning notes |
-| 8 | Journal, checkpoints, leases, recovery | Crash injection and uncertain-effect handling | Planned |
+| 8 | Journal, checkpoints, leases, recovery | Crash injection and uncertain-effect handling | Implemented for opt-in versioned durable programs; see recovery guide |
 | 9 | Messaging and bounded delegation | Duplicate delivery, budgets, collaborative demo | Planned |
 | 10 | Full evaluation and measured optimization | Versioned datasets, raw results, experiment report | Planned |
 | 11 | OpenTelemetry, Prometheus, Grafana, React dashboard | Runtime-backed management and observability | Planned |
@@ -44,7 +44,18 @@ history, calculator and root-confined file reads. Runtime ToolStep releases work
 while approval is pending. MCP HTTP sessions support bounded JSON/SSE responses,
 reviewed discovery and pinned schemas. CI runs the real loopback MCP fixture and
 approval demo. See [delivery, verification and limits](learning/phase-7.md).
-Phase 8 remains a separate approval gate.
+Durable execution was added in the subsequent milestone.
+
+## Approved and implemented: Phase 8
+
+The user approved continuation and requested multiple focused commits without phase
+numbers in commit messages. Added PostgreSQL execution records, versioned snapshots,
+operation intents and outcomes, durable allowances, safe-boundary checkpoints,
+leases and fencing, a bounded durable worker pool, and explicit reconciliation.
+Process-crash tests cover six dispatch/commit boundaries. The `aiosrecover` counter
+demonstrates execution across independent processes. See [scope and verification](learning/phase-8.md).
+Existing in-memory steppers and the mock-control RPC retain their original behavior.
+Messaging and delegation remain a separate approval gate.
 
 ## Approved and implemented: Phase 2
 

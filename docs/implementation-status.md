@@ -1,5 +1,29 @@
 # Implementation status
 
+## Durable execution delivery
+
+Implemented the approved recovery milestone with PostgreSQL run snapshots, journaled
+intent and outcome, atomic checkpoints/accounting, database-clock leases, fencing,
+bounded durable workers, renewal, graceful shutdown and explicit reconciliation.
+The `aiosrecover` CLI runs versioned pure counter programs across independent processes.
+Six process-crash boundaries are tested, along with lease competition, stale results,
+budget reservations, schema rejection, database loss and operator reconciliation.
+See [recovery guide](learning/phase-8.md).
+
+Local validation passed `make check`, the PostgreSQL race suite, and seven real
+CLI/gRPC integration tests. The isolated local database is PostgreSQL 14.19; CI uses
+PostgreSQL 17. Crash fixtures observed zero lost runs and zero repeated external
+effects in the tested scenarios. A crash after external success correctly produced
+an unknown outcome rather than claiming completion. These fixtures are correctness
+tests, not production recovery-time benchmarks. CI now includes the new database
+tests and cross-process CLI tests. Hosted results for this delivery are pending.
+
+Durability is opt-in for explicit DurableProgram applications. Existing Runtime,
+Python/gRPC demo control, provider manager accounts and tool approvals remain under
+their original in-memory contracts. Durable per-run allowances are a separate outer
+admission ledger. No arbitrary external effect receives an exactly-once guarantee;
+unknown effects need verified reconciliation. Messaging/delegation is not started.
+
 ## Tool execution delivery
 
 The user approved the next milestone. Implemented a host-owned tool registry,
@@ -18,8 +42,8 @@ the MCP integration test and demo. Hosted CI results have not been verified for 
 Policy, approvals, replay records, quotas and audit remain in memory. MCP scope is
 bounded Streamable HTTP without stdio, OAuth, resumption or server-initiated requests.
 Tool schemas need trusted host validators. There are no tool/approval RPCs for remote
-workers. The broader Python-worker MVP gap remains; journal/recovery work requires
-the next milestone's approval.
+workers. The broader Python-worker MVP gap remains. Opt-in journal/recovery support
+was added in the subsequent milestone.
 
 ## Phase 6 delivery
 
