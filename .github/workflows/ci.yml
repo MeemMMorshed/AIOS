@@ -54,6 +54,8 @@ jobs:
         with:
           python-version: '3.11'
       - run: make setup-python test-integration
+        env:
+          AIOS_TEST_POSTGRES_DSN: postgres://aios_test:aios_test@127.0.0.1:5432/aios_test?sslmode=disable
 
   python:
     runs-on: ubuntu-latest

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/MeemMMorshed/AIOS/internal/process"
+	"github.com/jackc/pgx/v5/pgconn"
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
@@ -61,6 +62,14 @@ func newID() (string, error) {
 	return hex.EncodeToString(b[:]), err
 }
 
+func recordError(err error) error {
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && len(pg.Code) >= 2 && pg.Code[:2] == "22" {
+		return ErrInvalid
+	}
+	return err
+}
+
 func (s *Store) Create(ctx context.Context, spec Spec) (Run, error) {
 	if !identifier.MatchString(spec.Program) || !identifier.MatchString(spec.CodeVersion) || len(spec.Name) == 0 || len(spec.Name) > 256 || !payload(spec.Checkpoint) || spec.TokenBudget < 0 || spec.CostBudget < 0 || spec.CallBudget < 1 {
 		return Run{}, ErrInvalid
@@ -86,7 +95,10 @@ func (s *Store) Create(ctx context.Context, spec Spec) (Run, error) {
 	r.LeaseUntil = r.CreatedAt
 	r.Version = 1
 	b, _ := json.Marshal(r)
-	if _, err = tx.ExecContext(ctx, `INSERT INTO aios_durable_runs(id,program,code_version,state,lease_until,document) VALUES($1,$2,$3,$4,$5,$6)`, id, r.Program, r.CodeVersion, r.State, r.LeaseUntil, b); err != nil {
+	if err = tx.QueryRowContext(ctx, `INSERT INTO aios_durable_runs(id,program,code_version,state,lease_until,document) VALUES($1,$2,$3,$4,$5,$6) RETURNING document`, id, r.Program, r.CodeVersion, r.State, r.LeaseUntil, b).Scan(&b); err != nil {
+		return Run{}, recordError(err)
+	}
+	if r, err = decodeRun(b); err != nil {
 		return Run{}, err
 	}
 	if err = event(ctx, tx, r, "registered"); err != nil {
@@ -157,7 +169,10 @@ func save(ctx context.Context, tx *sql.Tx, r *Run, action string) error {
 	if err != nil {
 		return err
 	}
-	if _, err = tx.ExecContext(ctx, `UPDATE aios_durable_runs SET state=$2,lease_until=$3,document=$4,updated_at=clock_timestamp() WHERE id=$1`, r.ID, r.State, r.LeaseUntil, b); err != nil {
+	if err = tx.QueryRowContext(ctx, `UPDATE aios_durable_runs SET state=$2,lease_until=$3,document=$4,updated_at=clock_timestamp() WHERE id=$1 RETURNING document`, r.ID, r.State, r.LeaseUntil, b).Scan(&b); err != nil {
+		return recordError(err)
+	}
+	if _, err = decodeRun(b); err != nil {
 		return err
 	}
 	return event(ctx, tx, *r, action)
@@ -184,8 +199,15 @@ func writeOperation(ctx context.Context, tx *sql.Tx, op Operation) error {
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO aios_operations(run_id,step,document) VALUES($1,$2,$3) ON CONFLICT(run_id,step) DO UPDATE SET document=excluded.document`, op.RunID, op.Step, b)
-	return err
+	err = tx.QueryRowContext(ctx, `INSERT INTO aios_operations(run_id,step,document) VALUES($1,$2,$3) ON CONFLICT(run_id,step) DO UPDATE SET document=excluded.document RETURNING document`, op.RunID, op.Step, b).Scan(&b)
+	if err != nil {
+		return recordError(err)
+	}
+	var stored Operation
+	if json.Unmarshal(b, &stored) != nil || !validIntent(stored.Intent) || (stored.Outcome != nil && !validOutcome(*stored.Outcome, stored)) {
+		return ErrInvalid
+	}
+	return nil
 }
 
 // Claim uses row locks and SKIP LOCKED to claim one run without queuing a goroutine

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -427,4 +428,31 @@ func TestPauseBeforeDispatchPreservesPendingIntent(t *testing.T) {
 	if _, err = s.Dispatch(ctx, resumed.Lease()); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestRejectsUnstorableAndExpandedJSON(t *testing.T) {
+	s, p := database(t)
+	ctx := context.Background()
+	// JSONB cannot store U+0000. This must be a permanent input error, not an
+	// endlessly retried database outage.
+	bad := json.RawMessage(`{"text":"\u0000"}`)
+	_, err := s.Create(ctx, Spec{Name: "bad", Program: p, CodeVersion: "1", Checkpoint: bad, CallBudget: 1})
+	checkErr(t, err, ErrInvalid)
+	createRun(t, s, p)
+	r := claim(t, s, p, "worker")
+	i := intent(true)
+	i.Input = bad
+	_, err = s.Plan(ctx, r.Lease(), i)
+	checkErr(t, err, ErrInvalid)
+	// JSONB adds spaces after commas. Reject a normalized payload that exceeds
+	// the read limit inside the same transaction, so no unreadable record remains.
+	expanded := json.RawMessage("[" + strings.Repeat("0,", MaxPayload/3+1) + "0]")
+	if len(expanded) > MaxPayload {
+		t.Fatal("invalid test fixture")
+	}
+	i.Input = expanded
+	_, err = s.Plan(ctx, r.Lease(), i)
+	checkErr(t, err, ErrInvalid)
+	_, err = s.Operation(ctx, r.ID, 0)
+	checkErr(t, err, ErrNotFound)
 }

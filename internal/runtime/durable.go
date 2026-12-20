@@ -34,6 +34,15 @@ type DurableStats struct {
 	LastError string
 }
 
+var errDurableStorage = errors.New("durable storage operation failed")
+
+func durableStoreError(err error) error {
+	if err == nil || errors.Is(err, recovery.ErrBudget) || errors.Is(err, recovery.ErrInvalid) {
+		return err
+	}
+	return errors.Join(errDurableStorage, err)
+}
+
 // DurableRuntime is an opt-in PostgreSQL-backed worker pool. Its run namespace and
 // versioned programs are separate from in-memory Runtime/Stepper and the mock RPC.
 // PostgreSQL is the queue: no goroutine or in-memory queue entry is held per run.
@@ -49,7 +58,7 @@ type DurableRuntime struct {
 }
 
 func NewDurable(store *recovery.Store, cfg DurableConfig, programs []DurableProgram) (*DurableRuntime, error) {
-	if store == nil || cfg.Owner == "" || len(cfg.Owner) > 128 || cfg.Workers < 1 || cfg.Workers > 64 || cfg.PollInterval < 10*time.Millisecond || cfg.DBTimeout <= 0 || cfg.LeaseTTL < 3*cfg.DBTimeout || cfg.LeaseTTL < 100*time.Millisecond || cfg.LeaseTTL > time.Hour || cfg.StepTimeout <= 0 || len(programs) == 0 || len(programs) > 32 {
+	if store == nil || cfg.Owner == "" || len(cfg.Owner) > 128 || cfg.Workers < 1 || cfg.Workers > 64 || cfg.PollInterval < 10*time.Millisecond || cfg.DBTimeout <= 0 || cfg.DBTimeout > cfg.LeaseTTL/3 || cfg.LeaseTTL < 100*time.Millisecond || cfg.LeaseTTL > time.Hour || cfg.StepTimeout <= 0 || len(programs) == 0 || len(programs) > 32 {
 		return nil, recovery.ErrInvalid
 	}
 	seen := map[string]bool{}
@@ -264,8 +273,11 @@ func (r *DurableRuntime) durableExecute(run recovery.Run, p DurableProgram) {
 	}
 	if err != nil {
 		r.mu.Lock()
-		interrupted := r.closing
+		interrupted := r.closing || errors.Is(err, errDurableStorage)
 		r.mu.Unlock()
+		if errors.Is(err, errDurableStorage) {
+			r.storageError()
+		}
 		r.abandon(run.Lease(), interrupted)
 		return
 	}
@@ -276,7 +288,7 @@ func (r *DurableRuntime) durableExecute(run recovery.Run, p DurableProgram) {
 		// Complete may have committed despite a lost response. Abandon is fenced and
 		// can only alter a still-running assignment; it cannot undo a committed step.
 		r.storageError()
-		r.abandon(run.Lease(), false)
+		r.abandon(run.Lease(), !errors.Is(err, recovery.ErrInvalid))
 	}
 }
 
@@ -304,7 +316,7 @@ func (r *DurableRuntime) invokeDurable(ctx context.Context, run recovery.Run, p 
 		stop()
 	}
 	if err != nil {
-		return out, err
+		return out, durableStoreError(err)
 	}
 	if op.State != "pending" {
 		return out, recovery.ErrConflict
@@ -313,7 +325,7 @@ func (r *DurableRuntime) invokeDurable(ctx context.Context, run recovery.Run, p 
 	op, err = r.store.Dispatch(dbctx, run.Lease())
 	stop()
 	if err != nil {
-		return out, err
+		return out, durableStoreError(err)
 	}
 	if err = ctx.Err(); err != nil {
 		return out, err

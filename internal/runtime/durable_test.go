@@ -223,8 +223,8 @@ func TestDurableShutdownAndLeaseRenewal(t *testing.T) {
 		return recovery.Outcome{}, ctx.Err()
 	}
 	cfg := durableConfig("owner")
-	cfg.LeaseTTL = 300 * time.Millisecond
-	cfg.DBTimeout = 90 * time.Millisecond
+	cfg.LeaseTTL = time.Second
+	cfg.DBTimeout = 250 * time.Millisecond
 	r := durablePool(t, s, cfg, p)
 	a := durableRegister(t, r, name)
 	if err := r.Control(context.Background(), a.ID, "start"); err != nil {
@@ -301,5 +301,56 @@ func TestDurableRejectsMismatchedVersionAndOutage(t *testing.T) {
 	_, err = broken.Register(context.Background(), recovery.Spec{Name: "offline", Program: name, CodeVersion: "1", Checkpoint: json.RawMessage(`0`), CallBudget: 1})
 	if err == nil || calls.Load() != 0 {
 		t.Fatal(err, calls.Load())
+	}
+}
+
+func TestDurableDatabaseLossAfterExternalSuccess(t *testing.T) {
+	s, name := durableDB(t)
+	p := counterProgram(name)
+	var effects atomic.Int32
+	executed := make(chan struct{})
+	p.Prepare = func(r recovery.Run) (recovery.Intent, error) {
+		return recovery.Intent{Name: "external", Input: r.Checkpoint, TokenBound: 4}, nil
+	}
+	p.Execute = func(context.Context, recovery.Run, recovery.Operation) (recovery.Outcome, error) {
+		effects.Add(1)
+		err := s.Close()
+		close(executed)
+		return recovery.Outcome{Checkpoint: json.RawMessage(`3`), Result: json.RawMessage(`true`), Next: process.Completed, UsageKnown: true, Tokens: 2}, err
+	}
+	r := durablePool(t, s, durableConfig("owner"), p)
+	a := durableRegister(t, r, name)
+	if err := r.Control(context.Background(), a.ID, "start"); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	select {
+	case <-executed:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	if err := r.Shutdown(ctx); err != nil {
+		t.Fatal(err)
+	}
+	fresh, err := recovery.Open(ctx, os.Getenv("AIOS_TEST_POSTGRES_DSN"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer fresh.Close()
+	p.Execute = func(context.Context, recovery.Run, recovery.Operation) (recovery.Outcome, error) {
+		effects.Add(1)
+		return recovery.Outcome{}, errors.New("unexpected replay")
+	}
+	replacement := durablePool(t, fresh, durableConfig("replacement"), p)
+	current, err := replacement.Wait(ctx, a.ID)
+	if !errors.Is(err, recovery.ErrUncertain) || current.TokensCharged != 4 || effects.Load() != 1 {
+		t.Fatal(current, err, effects.Load())
+	}
+	if r.Stats().LastError == "" {
+		t.Fatal("missing storage error observation")
+	}
+	if err = replacement.Shutdown(ctx); err != nil {
+		t.Fatal(err)
 	}
 }
