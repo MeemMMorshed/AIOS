@@ -398,3 +398,33 @@ func TestIntentAndOutcomeValidation(t *testing.T) {
 		t.Fatal("unknown usage supplied")
 	}
 }
+
+func TestPauseBeforeDispatchPreservesPendingIntent(t *testing.T) {
+	s, p := database(t)
+	ctx := context.Background()
+	createRun(t, s, p)
+	r := claim(t, s, p, "worker")
+	if _, err := s.Plan(ctx, r.Lease(), intent(false)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Control(ctx, r.ID, "pause"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Dispatch(ctx, r.Lease()); !errors.Is(err, ErrConflict) {
+		t.Fatal(err)
+	}
+	if err := s.Abandon(ctx, r.Lease(), false); err != nil {
+		t.Fatal(err)
+	}
+	op, err := s.Operation(ctx, r.ID, 0)
+	if err != nil || op.State != "pending" {
+		t.Fatal(op, err)
+	}
+	if err = s.Control(ctx, r.ID, "resume"); err != nil {
+		t.Fatal(err)
+	}
+	resumed := claim(t, s, p, "replacement")
+	if _, err = s.Dispatch(ctx, resumed.Lease()); err != nil {
+		t.Fatal(err)
+	}
+}

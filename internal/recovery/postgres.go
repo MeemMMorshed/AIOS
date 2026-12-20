@@ -459,6 +459,9 @@ func (s *Store) Abandon(ctx context.Context, l Lease, interrupted bool) error {
 	}
 	action := "step_failed"
 	r.State = process.Failed
+	if (errors.Is(e, ErrNotFound) || (e == nil && op.State == "pending")) && (r.PauseRequested || r.CancelRequested) {
+		interrupted = true
+	}
 	if e == nil && op.State == "in_flight" && !op.Pure {
 		op.State = "unknown"
 		r.State = process.Suspended
