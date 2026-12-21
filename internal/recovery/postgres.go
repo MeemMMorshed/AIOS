@@ -19,6 +19,9 @@ import (
 //go:embed schema.sql
 var schema string
 
+//go:embed workflow.sql
+var workflowSchema string
+
 type Store struct{ db *sql.DB }
 
 func Open(ctx context.Context, dsn string) (*Store, error) {
@@ -50,7 +53,16 @@ func (s *Store) Migrate(ctx context.Context) error {
 	if err = tx.QueryRowContext(ctx, "SELECT max(version) FROM aios_recovery_schema").Scan(&version); err != nil {
 		return err
 	}
-	if version != SchemaVersion {
+	if version > MigrationVersion {
+		return ErrInvalid
+	}
+	if version < 2 {
+		if _, err = tx.ExecContext(ctx, workflowSchema); err != nil {
+			return err
+		}
+		version = 2
+	}
+	if version != MigrationVersion {
 		return ErrInvalid
 	}
 	return tx.Commit()
@@ -71,7 +83,23 @@ func recordError(err error) error {
 }
 
 func (s *Store) Create(ctx context.Context, spec Spec) (Run, error) {
-	if !identifier.MatchString(spec.Program) || !identifier.MatchString(spec.CodeVersion) || len(spec.Name) == 0 || len(spec.Name) > 256 || !payload(spec.Checkpoint) || spec.TokenBudget < 0 || spec.CostBudget < 0 || spec.CallBudget < 1 {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Run{}, err
+	}
+	defer tx.Rollback()
+	r, err := create(ctx, tx, spec, "", "", 0)
+	if err != nil {
+		return Run{}, err
+	}
+	if err = tx.Commit(); err != nil {
+		return Run{}, err
+	}
+	return r, nil
+}
+
+func create(ctx context.Context, tx *sql.Tx, spec Spec, root, parent string, depth int) (Run, error) {
+	if !validCapabilities(spec.Capabilities) || !identifier.MatchString(spec.Program) || !identifier.MatchString(spec.CodeVersion) || len(spec.Name) == 0 || len(spec.Name) > 256 || !payload(spec.Checkpoint) || spec.TokenBudget < 0 || spec.CostBudget < 0 || spec.CallBudget < 1 {
 		return Run{}, ErrInvalid
 	}
 	id, err := newID()
@@ -82,12 +110,10 @@ func (s *Store) Create(ctx context.Context, spec Spec) (Run, error) {
 	if err != nil {
 		return Run{}, err
 	}
-	r := Run{Spec: spec, ID: id, AgentID: agent, SchemaVersion: SchemaVersion, State: process.Created}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return Run{}, err
+	if root == "" {
+		root = id
 	}
-	defer tx.Rollback()
+	r := Run{Spec: spec, ID: id, AgentID: agent, SchemaVersion: SchemaVersion, State: process.Created, RootID: root, ParentID: parent, Depth: depth}
 	if err = tx.QueryRowContext(ctx, "SELECT clock_timestamp()").Scan(&r.CreatedAt); err != nil {
 		return Run{}, err
 	}
@@ -104,9 +130,6 @@ func (s *Store) Create(ctx context.Context, spec Spec) (Run, error) {
 	if err = event(ctx, tx, r, "registered"); err != nil {
 		return Run{}, err
 	}
-	if err = tx.Commit(); err != nil {
-		return Run{}, err
-	}
 	return detached(r), nil
 }
 
@@ -116,6 +139,9 @@ func decodeRun(b []byte) (Run, error) {
 	var r Run
 	if json.Unmarshal(b, &r) != nil || r.SchemaVersion != SchemaVersion || !payload(r.Checkpoint) {
 		return Run{}, ErrInvalid
+	}
+	if r.RootID == "" {
+		r.RootID = r.ID
 	}
 	return r, nil
 }
@@ -135,6 +161,9 @@ func (s *Store) Get(ctx context.Context, id string) (Run, error) {
 func load(ctx context.Context, tx *sql.Tx, id string) (Run, time.Time, error) {
 	var b []byte
 	var now time.Time
+	if _, err := lockWorkflow(ctx, tx, id, false); err != nil {
+		return Run{}, now, err
+	}
 	err := tx.QueryRowContext(ctx, "SELECT document FROM aios_durable_runs WHERE id=$1 FOR UPDATE", id).Scan(&b)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Run{}, now, ErrNotFound
@@ -221,11 +250,7 @@ func (s *Store) Claim(ctx context.Context, program, version, owner string, ttl t
 		return Run{}, err
 	}
 	defer tx.Rollback()
-	var id string
-	err = tx.QueryRowContext(ctx, `SELECT id FROM aios_durable_runs WHERE program=$1 AND code_version=$2 AND (state='Ready' OR (state='Running' AND lease_until<=clock_timestamp())) ORDER BY updated_at,id FOR UPDATE SKIP LOCKED LIMIT 1`, program, version).Scan(&id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Run{}, ErrNoWork
-	}
+	id, err := claimCandidate(ctx, tx, program, version)
 	if err != nil {
 		return Run{}, err
 	}
@@ -268,6 +293,9 @@ func (s *Store) Claim(ctx context.Context, program, version, owner string, ttl t
 		}
 		clearLease(&r)
 		if err = save(ctx, tx, &r, "control_recovered"); err != nil {
+			return Run{}, err
+		}
+		if err = finishWorkflow(ctx, tx, &r); err != nil {
 			return Run{}, err
 		}
 		if err = tx.Commit(); err != nil {
@@ -385,7 +413,7 @@ func (s *Store) Dispatch(ctx context.Context, l Lease) (Operation, error) {
 	if op.State != "pending" {
 		return Operation{}, ErrConflict
 	}
-	if r.Calls >= r.CallBudget || op.TokenBound > r.TokenBudget-r.TokensCharged || op.CostBound > r.CostBudget-r.CostCharged {
+	if r.Calls >= r.CallBudget-r.ReservedCalls || op.TokenBound > r.TokenBudget-r.TokensCharged-r.ReservedTokens || op.CostBound > r.CostBudget-r.CostCharged-r.ReservedCost {
 		return Operation{}, ErrBudget
 	}
 	r.Calls++
@@ -413,6 +441,9 @@ func complete(ctx context.Context, tx *sql.Tx, r *Run, op *Operation, outcome Ou
 		r.TokensCharged -= op.TokenBound - outcome.Tokens
 		r.CostCharged -= op.CostBound - outcome.Cost
 	}
+	if err := applyActions(ctx, tx, r, outcome.Actions); err != nil {
+		return err
+	}
 	op.Outcome = &outcome
 	op.State = "succeeded"
 	if outcome.Next == process.Failed {
@@ -421,6 +452,18 @@ func complete(ctx context.Context, tx *sql.Tx, r *Run, op *Operation, outcome Ou
 	r.Checkpoint = append(json.RawMessage(nil), outcome.Checkpoint...)
 	r.Step++
 	r.State = outcome.Next
+	if r.State == process.Completed && r.ReservedCalls > 0 {
+		return ErrDelegation
+	}
+	if r.State == process.Waiting {
+		var available bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM aios_messages WHERE recipient=$1 AND state='delivered' AND expires_at>clock_timestamp())`, r.ID).Scan(&available); err != nil {
+			return err
+		}
+		if available {
+			r.State = process.Ready
+		}
+	}
 	if r.CancelRequested {
 		r.State = process.Cancelled
 	} else if r.State == process.Ready && r.PauseRequested {
@@ -430,7 +473,10 @@ func complete(ctx context.Context, tx *sql.Tx, r *Run, op *Operation, outcome Ou
 	if err := writeOperation(ctx, tx, *op); err != nil {
 		return err
 	}
-	return save(ctx, tx, r, action)
+	if err := save(ctx, tx, r, action); err != nil {
+		return err
+	}
+	return finishWorkflow(ctx, tx, r)
 }
 
 // Complete atomically stores outcome, settled usage, next state and checkpoint.
@@ -515,6 +561,9 @@ func (s *Store) Abandon(ctx context.Context, l Lease, interrupted bool) error {
 	if err = save(ctx, tx, &r, action); err != nil {
 		return err
 	}
+	if err = finishWorkflow(ctx, tx, &r); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
@@ -566,7 +615,8 @@ func (s *Store) Control(ctx context.Context, id, action string) error {
 	if e != nil && !errors.Is(e, ErrNotFound) {
 		return e
 	}
-	if e == nil && op.State == "unknown" {
+	unknown := e == nil && op.State == "unknown"
+	if unknown && action != "cancel" {
 		return ErrUncertain
 	}
 	switch action {
@@ -602,13 +652,21 @@ func (s *Store) Control(ctx context.Context, id, action string) error {
 			return ErrConflict
 		}
 		r.CancelRequested = true
-		if r.State != process.Running {
+		if r.State != process.Running && !unknown {
 			r.State = process.Cancelled
 		}
 	default:
 		return ErrInvalid
 	}
 	if err = save(ctx, tx, &r, action); err != nil {
+		return err
+	}
+	if action == "cancel" {
+		if err = cancelChildren(ctx, tx, r); err != nil {
+			return err
+		}
+	}
+	if err = finishWorkflow(ctx, tx, &r); err != nil {
 		return err
 	}
 	return tx.Commit()
