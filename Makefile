@@ -46,7 +46,7 @@ generate:
 	$(PYTHON) -m grpc_tools.protoc -I proto --plugin=protoc-gen-go=$(CURDIR)/.tools/bin/protoc-gen-go --plugin=protoc-gen-go-grpc=$(CURDIR)/.tools/bin/protoc-gen-go-grpc --go_out=. --go_opt=module=github.com/MeemMMorshed/AIOS --go-grpc_out=. --go-grpc_opt=module=github.com/MeemMMorshed/AIOS --python_out=sdk/python/src --pyi_out=sdk/python/src --grpc_python_out=sdk/python/src proto/aios_sdk/runtime.proto
 
 test-integration: build
-	AIOS_RPC_BINARY=$(CURDIR)/bin/aiosrpc AIOS_RECOVERY_BINARY=$(CURDIR)/bin/aiosrecover $(PYTHON) -m pytest -q tests/integration
+	AIOS_RPC_BINARY=$(CURDIR)/bin/aiosrpc AIOS_RECOVERY_BINARY=$(CURDIR)/bin/aiosrecover AIOS_COLLAB_BINARY=$(CURDIR)/bin/aioscollab $(PYTHON) -m pytest -q tests/integration
 
 .PHONY: bench
 bench:

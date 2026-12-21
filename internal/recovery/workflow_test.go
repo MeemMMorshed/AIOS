@@ -94,7 +94,7 @@ func TestWorkflowBudgetSettlementAndNotifications(t *testing.T) {
 	if settled.ReservedTokens != 0 || settled.ReservedCalls != 0 || settled.Calls != 2 || settled.TokensCharged != 2 || settled.CostCharged != 1 {
 		t.Fatal(settled)
 	}
-	if n, err := s.Deliver(ctx, 10); err != nil || n != 1 {
+	if n, err := s.DeliverFor(ctx, parent.Program, "1", 10); err != nil || n != 1 {
 		t.Fatal(n, err)
 	}
 	parent = claim(t, s, parent.Program, "parent-worker")
@@ -156,7 +156,7 @@ func TestTransactionalMessagingDedupeAndAuthority(t *testing.T) {
 	badLease.Generation++
 	_, err = s.Inbox(ctx, badLease, 10)
 	checkErr(t, err, ErrFence)
-	if err = s.DeliverAllForTest(ctx); err != nil {
+	if _, err = s.DeliverFor(ctx, program, "1", 100); err != nil {
 		t.Fatal(err)
 	}
 	child := claim(t, s, program, "child")
@@ -177,11 +177,6 @@ func TestTransactionalMessagingDedupeAndAuthority(t *testing.T) {
 	if err != nil || status != "acknowledged" {
 		t.Fatal(status, err)
 	}
-}
-
-func (s *Store) DeliverAllForTest(ctx context.Context) error {
-	_, err := s.Deliver(ctx, 100)
-	return err
 }
 
 func TestMailboxExpiryRevocationAndLimits(t *testing.T) {
@@ -209,7 +204,7 @@ func TestMailboxExpiryRevocationAndLimits(t *testing.T) {
 	if err := s.GrantRoute(ctx, parent.ID, parent.ID, recipient, false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Deliver(ctx, 10); err != nil {
+	if _, err := s.DeliverFor(ctx, program, "1", 10); err != nil {
 		t.Fatal(err)
 	}
 	parent = claim(t, s, parent.Program, "parent")
@@ -228,7 +223,7 @@ func TestMailboxExpiryRevocationAndLimits(t *testing.T) {
 	if _, err = s.db.Exec(`UPDATE aios_messages SET expires_at=clock_timestamp()-interval '1 second' WHERE sender=$1 AND id=$2`, parent.ID, expired.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.Deliver(ctx, 10); err != nil {
+	if _, err = s.DeliverFor(ctx, program, "1", 10); err != nil {
 		t.Fatal(err)
 	}
 	parent = claim(t, s, parent.Program, "parent")
@@ -362,5 +357,102 @@ func TestWorkflowActionBounds(t *testing.T) {
 	}
 	if validActions(a) {
 		t.Fatal("unbounded batch")
+	}
+}
+
+func TestConcurrentSendRespectsReservedNotificationSlots(t *testing.T) {
+	p := limits()
+	p.MailboxCapacity = 3
+	s, parent, program := workflow(t, p)
+	ctx := context.Background()
+	beginStep(t, s, parent, true)
+	a := childRequest("a", program, []string{"message.send"})
+	b := a
+	b.ID = "b"
+	if err := finishStep(t, s, parent, process.Waiting, &Actions{Delegate: []Delegation{a, b}}); err != nil {
+		t.Fatal(err)
+	}
+	first := claim(t, s, program, "first")
+	second := claim(t, s, program, "second")
+	beginStep(t, s, first, true)
+	beginStep(t, s, second, true)
+	var wg sync.WaitGroup
+	results := make(chan error, 2)
+	for _, child := range []Run{first, second} {
+		wg.Add(1)
+		go func(child Run) {
+			defer wg.Done()
+			results <- finishStep(t, s, child, process.Waiting, &Actions{Send: []Message{message("request", parent.ID)}})
+		}(child)
+	}
+	wg.Wait()
+	close(results)
+	ok, full := 0, 0
+	for err := range results {
+		if err == nil {
+			ok++
+		} else if errors.Is(err, ErrMailbox) {
+			full++
+		} else {
+			t.Fatal(err)
+		}
+	}
+	if ok != 1 || full != 1 {
+		t.Fatal(ok, full)
+	}
+	report, err := s.WorkflowStatus(ctx, parent.ID)
+	if err != nil || report.Messages != 3 || report.Outstanding != 2 {
+		t.Fatal(report, err)
+	}
+}
+
+func TestNestedCancellationRetainsUnknownGrandchildBudget(t *testing.T) {
+	s, parent, program := workflow(t, limits())
+	ctx := context.Background()
+	beginStep(t, s, parent, true)
+	d := childRequest("child", program, []string{"spawn:" + program + ":1"})
+	if err := finishStep(t, s, parent, process.Waiting, &Actions{Delegate: []Delegation{d}}); err != nil {
+		t.Fatal(err)
+	}
+	child := claim(t, s, program, "child")
+	beginStep(t, s, child, true)
+	grand := childRequest("grandchild", program, nil)
+	grand.Spec.TokenBudget = 5
+	grand.Spec.CostBudget = 3
+	grand.Spec.CallBudget = 2
+	if err := finishStep(t, s, child, process.Waiting, &Actions{Delegate: []Delegation{grand}}); err != nil {
+		t.Fatal(err)
+	}
+	g := claim(t, s, program, "grandchild")
+	beginStep(t, s, g, false)
+	if err := s.Abandon(ctx, g.Lease(), false); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Control(ctx, parent.ID, "cancel"); err != nil {
+		t.Fatal(err)
+	}
+	report, err := s.WorkflowStatus(ctx, parent.ID)
+	if err != nil || report.Outstanding != 2 || report.Root.ReservedTokens != 10 {
+		t.Fatal(report, err)
+	}
+	unknown, err := s.Get(ctx, g.ID)
+	if err != nil || unknown.State != process.Suspended || !unknown.CancelRequested {
+		t.Fatal(unknown, err)
+	}
+	op, err := s.Operation(ctx, g.ID, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = s.Resolve(ctx, g.ID, unknown.Version, op.ID, "verified-grandchild", outcome(process.Completed)); err != nil {
+		t.Fatal(err)
+	}
+	report, err = s.WorkflowStatus(ctx, parent.ID)
+	if err != nil || report.Outstanding != 0 || report.Root.ReservedTokens != 0 || report.Root.TokensCharged != 2 || report.Root.CostCharged != 1 || report.Root.Calls != 3 {
+		t.Fatal(report, err)
+	}
+	for _, m := range report.Members {
+		if m.State != process.Cancelled {
+			t.Fatal(m)
+		}
 	}
 }
