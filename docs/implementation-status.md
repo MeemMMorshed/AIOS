@@ -1,5 +1,28 @@
 # Implementation status
 
+## Messaging and delegation delivery
+
+Implemented the approved collaboration milestone for durable Go programs. Message
+outboxes, acknowledgements, child allocations and checkpoints commit atomically.
+Mailboxes enforce bounded capacity, explicit routes, expiry and message-ID conflict
+checks. Child capabilities narrow the parent's authority; workflow depth, descendants,
+outstanding children, message counts and budgets are bounded. Cancellation propagates
+while unknown external effects retain reservations. See the [collaboration guide](learning/phase-9.md).
+
+The `aioscollab` demo delegates squares to three children and combines their results
+asynchronously. A single-worker test completes with sum 29. Six real process-crash
+boundaries recover to exactly three children and three completion notifications.
+Race tests also cover concurrent mailbox admission, idempotent delegation, narrowed
+authority, expiry/revocation and cancellation with an uncertain grandchild.
+`make check`, the PostgreSQL race suite, and nine CLI/gRPC integration tests passed.
+Local testing used the isolated PostgreSQL 14.19 cluster; CI provisions PostgreSQL 17.
+Hosted results for this delivery are pending.
+
+This is a host-managed Go workflow API, not a new Python/RPC worker interface. Tool
+permissions, memory grants and external-effect reconciliation retain their boundaries.
+Expiry needs an application deadline policy; arbitrary external consumer effects do
+not become exactly-once. Full evaluation and optimization have not started.
+
 ## Durable execution delivery
 
 Implemented the approved recovery milestone with PostgreSQL run snapshots, journaled
@@ -22,7 +45,7 @@ Durability is opt-in for explicit DurableProgram applications. Existing Runtime,
 Python/gRPC demo control, provider manager accounts and tool approvals remain under
 their original in-memory contracts. Durable per-run allowances are a separate outer
 admission ledger. No arbitrary external effect receives an exactly-once guarantee;
-unknown effects need verified reconciliation. Messaging/delegation is not started.
+unknown effects need verified reconciliation. Messaging/delegation was added next.
 
 ## Tool execution delivery
 

@@ -4,7 +4,8 @@ An independent, Go-based userspace runtime for managing autonomous agent executi
 scheduling, model access, budgets, and permissions. Python provides the agent SDK
 and demonstration workloads. The runtime itself is the product.
 
-**Status: opt-in durable execution and recovery.** See the [recovery guide](docs/learning/phase-8.md),
+**Status: durable messaging and bounded delegation.** See the [collaboration guide](docs/learning/phase-9.md),
+the [recovery guide](docs/learning/phase-8.md),
 the [tool execution guide](docs/learning/phase-7.md),
 the [context and memory guide](docs/learning/phase-6.md)
 and the [Go/Python API guide](docs/learning/phase-5.md)

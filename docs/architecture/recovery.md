@@ -10,8 +10,8 @@ PostgreSQL stores stable agent/run identities, run snapshots, lifecycle events,
 operation records, reserved/settled token and cost totals, and application checkpoints.
 The memory store remains separate. Tool grants/approvals and existing inference
 manager ledgers remain in memory; durable programs must provision trusted host
-integrations explicitly. Messages and outbox records remain future work. Migration
-version 1 is transactional and rejects unsupported newer versions.
+integrations explicitly. Migration version 2 adds transactional messages and delegation;
+see the [messaging architecture](messaging.md). Migrations reject unsupported newer versions.
 Ordinary state plus an append-only event history is sufficient; full event sourcing
 is not required.
 

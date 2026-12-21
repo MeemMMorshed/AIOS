@@ -14,7 +14,7 @@ phases; do not commit, push, publish, or provision paid infrastructure automatic
 | 6 | Context strategies and durable private memory | Context invariants, PostgreSQL and isolation tests | Approved and implemented |
 | 7 | MCP, quotas, approvals, audit | Authorization and adversarial integration tests | Implemented for trusted host tool execution and bounded MCP HTTP; see learning notes |
 | 8 | Journal, checkpoints, leases, recovery | Crash injection and uncertain-effect handling | Implemented for opt-in versioned durable programs; see recovery guide |
-| 9 | Messaging and bounded delegation | Duplicate delivery, budgets, collaborative demo | Planned |
+| 9 | Messaging and bounded delegation | Duplicate delivery, budgets, collaborative demo | Implemented for durable Go programs; see collaboration guide |
 | 10 | Full evaluation and measured optimization | Versioned datasets, raw results, experiment report | Planned |
 | 11 | OpenTelemetry, Prometheus, Grafana, React dashboard | Runtime-backed management and observability | Planned |
 | 12 | Compose, image CI, final review; optional Kubernetes | Reproducible deployment and final guarantees review | Planned |
@@ -55,7 +55,17 @@ leases and fencing, a bounded durable worker pool, and explicit reconciliation.
 Process-crash tests cover six dispatch/commit boundaries. The `aiosrecover` counter
 demonstrates execution across independent processes. See [scope and verification](learning/phase-8.md).
 Existing in-memory steppers and the mock-control RPC retain their original behavior.
-Messaging and delegation remain a separate approval gate.
+Messaging and delegation were added in the subsequent milestone.
+
+## Approved and implemented: Phase 9
+
+The user approved continuation. Added transactional message outboxes and acknowledgements,
+bounded mailboxes, explicit routes, expiry, capability-limited child creation,
+conserved workflow budgets, descendant cancellation and durable child notifications.
+The collaborative demo computes a sum of squares with child agents and an asynchronous
+parent. Single-worker and process-crash tests verify progress without blocking a worker
+on a child. See [collaboration delivery](learning/phase-9.md). Evaluation and measured
+optimization remain the next separate approval gate.
 
 ## Approved and implemented: Phase 2
 
