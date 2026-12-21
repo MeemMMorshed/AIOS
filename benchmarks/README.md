@@ -1,5 +1,8 @@
 # Reproducible local evaluations
 
+Saved evidence: [generated results](results/evaluation-20261221/report.md) and
+[optimization interpretation](results/evaluation-20261221/optimization.md).
+
 `make build` now also builds `bin/aioseval`. Run a small smoke evaluation:
 
 ```sh

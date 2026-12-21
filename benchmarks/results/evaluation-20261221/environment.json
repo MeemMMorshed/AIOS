@@ -1,0 +1,268 @@
+{
+  "schema_version": 1,
+  "dataset": "synthetic-v1",
+  "started_utc": "2026-12-21T22:36:13Z",
+  "platform": "macOS-26.6.2-arm64-arm-64bit",
+  "machine": "arm64",
+  "logical_cpus": 8,
+  "python": "3.11.5",
+  "revision": "5e938845486343ebb75ffceeae844a3c2bbfceb3",
+  "git_status_before_collection": "",
+  "go": "go version go1.27.5 darwin/arm64",
+  "fixture_sha256": "167b346768dc93984981487ff1494b4a5bca70b1c9df75fa800a3e42ca6cfb50",
+  "postgres_enabled": true,
+  "commands": [
+    {
+      "artifact": "build.txt.gz",
+      "argv": [
+        "make",
+        "build"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 6.80244825000409,
+      "user_cpu_seconds": 5.9637970000000005,
+      "system_cpu_seconds": 3.743704
+    },
+    {
+      "artifact": "evaluation.jsonl.gz",
+      "argv": [
+        "./bin/aioseval",
+        "--matrix",
+        "--seed",
+        "42",
+        "--repeats",
+        "3",
+        "--postgres"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 56.85787445897586,
+      "user_cpu_seconds": 2.982157,
+      "system_cpu_seconds": 1.6453429999999996
+    },
+    {
+      "artifact": "overhead.jsonl.gz",
+      "argv": [
+        "./bin/aioseval",
+        "--suite",
+        "runtime",
+        "--agents",
+        "100",
+        "--workers",
+        "4",
+        "--provider-capacity",
+        "4",
+        "--delay",
+        "0s",
+        "--repeats",
+        "3"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 0.10388637500000186,
+      "user_cpu_seconds": 0.09749500000000033,
+      "system_cpu_seconds": 0.03220199999999984
+    },
+    {
+      "artifact": "scheduling-10-1.jsonl.gz",
+      "argv": [
+        "./bin/aiosbench",
+        "--agents",
+        "10",
+        "--seed",
+        "1"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 0.36106308302260004,
+      "user_cpu_seconds": 0.005284999999998874,
+      "system_cpu_seconds": 0.007059000000000815
+    },
+    {
+      "artifact": "scheduling-10-42.jsonl.gz",
+      "argv": [
+        "./bin/aiosbench",
+        "--agents",
+        "10",
+        "--seed",
+        "42"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 0.009066625003470108,
+      "user_cpu_seconds": 0.004122000000000625,
+      "system_cpu_seconds": 0.0035449999999999093
+    },
+    {
+      "artifact": "scheduling-10-99.jsonl.gz",
+      "argv": [
+        "./bin/aiosbench",
+        "--agents",
+        "10",
+        "--seed",
+        "99"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 0.008543292002286762,
+      "user_cpu_seconds": 0.0035650000000000404,
+      "system_cpu_seconds": 0.0035569999999998103
+    },
+    {
+      "artifact": "scheduling-25-1.jsonl.gz",
+      "argv": [
+        "./bin/aiosbench",
+        "--agents",
+        "25",
+        "--seed",
+        "1"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 0.011204667011043057,
+      "user_cpu_seconds": 0.005141999999999314,
+      "system_cpu_seconds": 0.0042439999999999145
+    },
+    {
+      "artifact": "scheduling-25-42.jsonl.gz",
+      "argv": [
+        "./bin/aiosbench",
+        "--agents",
+        "25",
+        "--seed",
+        "42"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 0.012140166014432907,
+      "user_cpu_seconds": 0.004707000000001571,
+      "system_cpu_seconds": 0.005155999999999494
+    },
+    {
+      "artifact": "scheduling-25-99.jsonl.gz",
+      "argv": [
+        "./bin/aiosbench",
+        "--agents",
+        "25",
+        "--seed",
+        "99"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 0.010517042013816535,
+      "user_cpu_seconds": 0.004809999999999093,
+      "system_cpu_seconds": 0.003807000000000116
+    },
+    {
+      "artifact": "scheduling-50-1.jsonl.gz",
+      "argv": [
+        "./bin/aiosbench",
+        "--agents",
+        "50",
+        "--seed",
+        "1"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 0.014881292008794844,
+      "user_cpu_seconds": 0.007737999999999801,
+      "system_cpu_seconds": 0.0049559999999999604
+    },
+    {
+      "artifact": "scheduling-50-42.jsonl.gz",
+      "argv": [
+        "./bin/aiosbench",
+        "--agents",
+        "50",
+        "--seed",
+        "42"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 0.015295874996809289,
+      "user_cpu_seconds": 0.007972000000000534,
+      "system_cpu_seconds": 0.00527000000000033
+    },
+    {
+      "artifact": "scheduling-50-99.jsonl.gz",
+      "argv": [
+        "./bin/aiosbench",
+        "--agents",
+        "50",
+        "--seed",
+        "99"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 0.014278541988460347,
+      "user_cpu_seconds": 0.007680999999999827,
+      "system_cpu_seconds": 0.004992999999999803
+    },
+    {
+      "artifact": "scheduling-100-1.jsonl.gz",
+      "argv": [
+        "./bin/aiosbench",
+        "--agents",
+        "100",
+        "--seed",
+        "1"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 0.02622900001006201,
+      "user_cpu_seconds": 0.015983000000000303,
+      "system_cpu_seconds": 0.00851399999999991
+    },
+    {
+      "artifact": "scheduling-100-42.jsonl.gz",
+      "argv": [
+        "./bin/aiosbench",
+        "--agents",
+        "100",
+        "--seed",
+        "42"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 0.026321333018131554,
+      "user_cpu_seconds": 0.01593899999999948,
+      "system_cpu_seconds": 0.0088140000000001
+    },
+    {
+      "artifact": "scheduling-100-99.jsonl.gz",
+      "argv": [
+        "./bin/aiosbench",
+        "--agents",
+        "100",
+        "--seed",
+        "99"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 0.026243750005960464,
+      "user_cpu_seconds": 0.01577699999999993,
+      "system_cpu_seconds": 0.00883400000000023
+    },
+    {
+      "artifact": "tests.jsonl.gz",
+      "argv": [
+        "/Users/meemmorshed/AIOS/.tools/go/bin/go",
+        "test",
+        "-json",
+        "-race",
+        "-count=1",
+        "./..."
+      ],
+      "exit_code": 0,
+      "wall_seconds": 14.397165125003085,
+      "user_cpu_seconds": 9.880132000000001,
+      "system_cpu_seconds": 4.020256000000001
+    },
+    {
+      "artifact": "selection.txt.gz",
+      "argv": [
+        "/Users/meemmorshed/AIOS/.tools/go/bin/go",
+        "test",
+        "./internal/scheduler",
+        "-run",
+        "^$",
+        "-bench",
+        "BenchmarkSelection",
+        "-benchmem",
+        "-benchtime=200ms",
+        "-count=5"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 6.6377528329903726,
+      "user_cpu_seconds": 5.816679999999998,
+      "system_cpu_seconds": 0.33601799999999926
+    }
+  ],
+  "complete": true
+}
