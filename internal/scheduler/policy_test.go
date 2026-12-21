@@ -83,3 +83,17 @@ func TestRoundRobinBacklog(t *testing.T) {
 		t.Fatal("empty selection")
 	}
 }
+
+func TestFCFSFirstEligible(t *testing.T) {
+	now := time.Unix(100, 0)
+	for _, name := range []string{"fcfs", ""} {
+		p, err := New(name, time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		q := []Work{{Tokens: -1}, {Tokens: 11}, {Tokens: 8, Priority: -10, ReadyAt: now}, {Tokens: 1, Priority: 100, ReadyAt: now.Add(-time.Hour)}}
+		if p.Select(q, now, 10) != 2 || p.Select(q, now, 1) != 3 || p.Select(q, now, 0) != -1 || p.Select(nil, now, 10) != -1 {
+			t.Fatal("FCFS changed eligibility or queue ordering")
+		}
+	}
+}

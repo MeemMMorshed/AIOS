@@ -47,6 +47,11 @@ func (p *policy) Select(queue []Work, now time.Time, capacity int64) int {
 		if w.Tokens < 0 || w.Tokens > capacity {
 			continue
 		}
+		// FCFS is defined by queue order. Later candidates cannot improve the
+		// first eligible choice; avoid scanning or computing aging for them.
+		if p.name == "fcfs" {
+			return i
+		}
 		if best < 0 {
 			best = i
 			continue
