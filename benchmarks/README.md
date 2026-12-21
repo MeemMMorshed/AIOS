@@ -1,4 +1,56 @@
-# Phase 3 reproducible scheduling experiments
+# Reproducible local evaluations
+
+`make build` now also builds `bin/aioseval`. Run a small smoke evaluation:
+
+```sh
+./bin/aioseval --agents 10 --repeats 1 > /tmp/aios-evaluation.jsonl
+```
+
+The versioned synthetic fixtures are in `internal/evaluation/fixtures.json`.
+The runner evaluates arithmetic answers through actual workers and the inference
+manager, context source/fact retention, and offline fictional model routing.
+`--matrix` compares 10/25/50/100 agents, 1/4 workers, 1/4 provider slots, uniform
+and skewed delays, all four schedulers and a direct worker-pool baseline. Each
+scenario has one discarded warm-up; measured order is shuffled from the seed.
+The baseline shares the provider, allowance checks, admission gate and task data.
+Setup/registration and JSON encoding are excluded from runtime intervals. A worker
+waiting for the synthetic provider occupies a slot in both execution paths.
+
+Collect raw observations, environment metadata, seeded virtual schedules, race-test
+events (including security and crash fixtures), and repeated microbenchmarks:
+
+```sh
+.venv/bin/python benchmarks/collect.py --output /tmp/aios-evidence
+# Include authorized retrieval, crash, memory and loopback MCP fixtures:
+AIOS_TEST_POSTGRES_DSN='your-isolated-test-database-DSN' \
+  .venv/bin/python benchmarks/collect.py --postgres --output /tmp/aios-evidence-db
+```
+
+The collector refuses existing directories, preserves failed output, records command
+exit codes and compresses lossless raw JSONL. Without `--postgres`, retrieval and
+database tests explicitly skip. It creates test records: use a disposable database.
+The standalone CLI uses `--postgres` with `AIOS_EVAL_POSTGRES_DSN`. No credentials,
+private prompts, hosted model calls, or real model prices are part of these fixtures.
+
+Runtime task rows separate queue delay, provider wait, observed service duration and
+turnaround. Summaries include sample counts, nearest-rank quantiles, outcomes,
+throughput, queue occupancy integral, step busy fraction, sampled goroutines and Go
+allocation counters. Queue occupancy is the sum of per-task admission-to-step waits
+divided by elapsed time; it includes dispatch overhead. Busy fraction measures the
+step body (including provider wait), excluding lifecycle bookkeeping. Heap snapshots
+and goroutine samples are not peak RSS or continuous telemetry. Collector CPU totals
+cover whole commands, including warm-up/setup. Millisecond sleeps are subject to OS
+timer granularity; no result describes GPU throughput.
+
+Context sizes use serialized bytes, not a production tokenizer. Full context can
+reject a small budget; window/token truncation can lose facts. Extractive and lossy
+summary fixtures exercise the real summary path and simulated usage ledger, without
+measuring LLM summarization quality. Retrieval uses real private PostgreSQL records.
+Routing uses declared fictional capability/latency/cost tables and known difficulty
+labels; it is an offline experiment, not a deployed router or model recommendation.
+Three repeats and tiny synthetic datasets do not support general tail/quality claims.
+
+## Virtual-time scheduling experiments
 
 Run the deterministic virtual-time workload (no provider, network, or GPU):
 

@@ -20,6 +20,7 @@ setup-python:
 build:
 	$(GO) build -trimpath -o bin/aiosd ./cmd/aiosd
 	$(GO) build -trimpath -o bin/aiosbench ./cmd/aiosbench
+	$(GO) build -trimpath -o bin/aioseval ./cmd/aioseval
 	$(GO) build -trimpath -o bin/aiosinfer ./cmd/aiosinfer
 	$(GO) build -trimpath -o bin/aiosrpc ./cmd/aiosrpc
 	$(GO) build -trimpath -o bin/aiostools ./cmd/aiostools
@@ -37,7 +38,7 @@ demo-tools:
 .PHONY: test-postgres
 test-postgres:
 	@test -n "$$AIOS_TEST_POSTGRES_DSN" || { echo 'Set AIOS_TEST_POSTGRES_DSN to a test database'; exit 1; }
-	$(GO) test -race -count=1 ./internal/memory ./internal/recovery ./internal/runtime ./internal/workflowdemo
+	$(GO) test -race -count=1 ./internal/memory ./internal/recovery ./internal/runtime ./internal/workflowdemo ./internal/evaluation
 
 generate:
 	GOBIN=$(CURDIR)/.tools/bin $(GO) install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
@@ -51,6 +52,10 @@ test-integration: build
 .PHONY: bench
 bench:
 	$(GO) test ./internal/scheduler -run '^$$' -bench . -benchmem
+
+.PHONY: evaluate
+evaluate:
+	$(GO) run ./cmd/aioseval --matrix --repeats 3
 
 run:
 	$(GO) run ./cmd/aiosd --check-config
@@ -79,6 +84,8 @@ lint-python:
 	$(PYTHON) -m ruff format --check sdk/python
 	$(PYTHON) -m ruff check tests/integration
 	$(PYTHON) -m ruff format --check tests/integration
+	$(PYTHON) -m ruff check benchmarks/*.py
+	$(PYTHON) -m ruff format --check benchmarks/*.py
 
 fmt:
 	$(GOFMT) -w cmd internal

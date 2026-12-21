@@ -1,0 +1,21 @@
+{
+  "version": "synthetic-v1",
+  "contexts": [
+    {"id":"research", "question":"Return the launch code, site, and owner with their source IDs.", "facts":["FACT [doc-1] launch_code=ORCHID", "FACT [doc-2] site=HALIFAX", "FACT [doc-3] owner=RILEY"]},
+    {"id":"repository", "question":"Return the service language, test command, and port with their source IDs.", "facts":["FACT [file-1] language=GO", "FACT [file-2] test=MAKE_CHECK", "FACT [file-3] port=7401"]},
+    {"id":"planning", "question":"Return the shipment, destination, and deadline with their source IDs.", "facts":["FACT [note-1] shipment=CRATE_17", "FACT [note-2] destination=KINGSTON", "FACT [note-3] deadline=FRIDAY"]}
+  ],
+  "models": [
+    {"id":"economy", "cost":1, "latency_ms":40, "max_difficulty":1},
+    {"id":"fast", "cost":4, "latency_ms":10, "max_difficulty":2},
+    {"id":"capable", "cost":8, "latency_ms":80, "max_difficulty":3}
+  ],
+  "tasks": [
+    {"id":"add", "difficulty":1, "a":2, "b":3, "expected":5},
+    {"id":"negative", "difficulty":1, "a":-7, "b":4, "expected":-3},
+    {"id":"large", "difficulty":2, "a":1234, "b":5678, "expected":6912},
+    {"id":"carry", "difficulty":2, "a":9999, "b":1, "expected":10000},
+    {"id":"long", "difficulty":3, "a":123456, "b":654321, "expected":777777},
+    {"id":"cancel", "difficulty":3, "a":-456789, "b":456789, "expected":0}
+  ]
+}

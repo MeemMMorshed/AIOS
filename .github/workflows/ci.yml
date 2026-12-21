@@ -50,6 +50,9 @@ jobs:
             AIOS_SCHEDULING_POLICY="$policy" AIOS_WORKERS=2 AIOS_QUEUE_CAPACITY=1 ./bin/aiosd --demo-mock --agents 12 --steps 3 --step-delay 0s
           done
           ./bin/aiosbench --agents 25 --seed 42 --summary
+          ./bin/aioseval --agents 10 --repeats 1 --postgres > /tmp/aios-evaluation.jsonl
+        env:
+          AIOS_EVAL_POSTGRES_DSN: postgres://aios_test:aios_test@127.0.0.1:5432/aios_test?sslmode=disable
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.11'
