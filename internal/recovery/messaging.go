@@ -174,7 +174,7 @@ func mailboxUsed(ctx context.Context, tx *sql.Tx, id string) (int, error) {
 }
 
 func send(ctx context.Context, tx *sql.Tx, r Run, m Message, system bool) error {
-	if !identifier.MatchString(m.ID) || !identifier.MatchString(m.Type) || !identifier.MatchString(m.CorrelationID) || m.SchemaVersion != 1 || len(m.Payload) > 32768 || !payload(m.Payload) || (!system && strings.HasPrefix(m.Type, "runtime.")) {
+	if !identifier.MatchString(m.ID) || !identifier.MatchString(m.Type) || !identifier.MatchString(m.CorrelationID) || m.SchemaVersion != 1 || len(m.Payload) > 32768 || !payload(m.Payload) || (!system && (strings.HasPrefix(m.Type, "runtime.") || strings.HasPrefix(m.ID, "runtime."))) {
 		return ErrInvalid
 	}
 	b, err := json.Marshal(m)

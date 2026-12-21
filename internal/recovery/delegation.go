@@ -279,7 +279,7 @@ func settleChild(ctx context.Context, tx *sql.Tx, child Run) error {
 		return err
 	}
 	payload, _ := json.Marshal(map[string]any{"child_id": child.ID, "request_id": requestID, "state": child.State})
-	notice := Message{ID: "completed", Recipient: parent.ID, Type: "runtime.child_result", CorrelationID: requestID, SchemaVersion: 1, Payload: payload, ExpiresAt: now.Add(24 * time.Hour)}
+	notice := Message{ID: "runtime.completed", Recipient: parent.ID, Type: "runtime.child_result", CorrelationID: requestID, SchemaVersion: 1, Payload: payload, ExpiresAt: now.Add(24 * time.Hour)}
 	if err = send(ctx, tx, child, notice, true); err != nil {
 		return err
 	}

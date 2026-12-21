@@ -107,7 +107,7 @@ func TestWorkflowBudgetSettlementAndNotifications(t *testing.T) {
 		t.Fatal(children, err)
 	}
 	beginStep(t, s, parent, true)
-	ack := Acknowledgement{Sender: child.ID, ID: "completed"}
+	ack := Acknowledgement{Sender: child.ID, ID: "runtime.completed"}
 	if err = finishStep(t, s, parent, process.Completed, &Actions{Acknowledge: []Acknowledgement{ack}}); err != nil {
 		t.Fatal(err)
 	}
@@ -454,5 +454,34 @@ func TestNestedCancellationRetainsUnknownGrandchildBudget(t *testing.T) {
 		if m.State != process.Cancelled {
 			t.Fatal(m)
 		}
+	}
+}
+
+func TestOrdinaryMessageCannotOccupyCompletionID(t *testing.T) {
+	s, parent, program := workflow(t, limits())
+	ctx := context.Background()
+	beginStep(t, s, parent, true)
+	if err := finishStep(t, s, parent, process.Waiting, &Actions{Delegate: []Delegation{childRequest("child", program, []string{"message.send"})}}); err != nil {
+		t.Fatal(err)
+	}
+	child := claim(t, s, program, "child")
+	beginStep(t, s, child, true)
+	for _, m := range []Message{message("runtime.completed", parent.ID), func() Message { m := message("normal", parent.ID); m.Type = "runtime.child_result"; return m }()} {
+		checkErr(t, finishStep(t, s, child, process.Completed, &Actions{Send: []Message{m}}), ErrInvalid)
+	}
+	if err := finishStep(t, s, child, process.Completed, nil); err != nil {
+		t.Fatal(err)
+	}
+	report, err := s.WorkflowStatus(ctx, parent.ID)
+	if err != nil || report.Outstanding != 0 || report.Root.ReservedCalls != 0 || report.Messages != 1 {
+		t.Fatal(report, err)
+	}
+	if _, err = s.DeliverFor(ctx, parent.Program, "1", 10); err != nil {
+		t.Fatal(err)
+	}
+	parent = claim(t, s, parent.Program, "parent")
+	inbox, err := s.Inbox(ctx, parent.Lease(), 10)
+	if err != nil || len(inbox) != 1 || inbox[0].ID != "runtime.completed" || inbox[0].Type != "runtime.child_result" {
+		t.Fatal(inbox, err)
 	}
 }
