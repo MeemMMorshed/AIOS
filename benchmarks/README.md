@@ -24,6 +24,7 @@ events (including security and crash fixtures), and repeated microbenchmarks:
 # Include authorized retrieval, crash, memory and loopback MCP fixtures:
 AIOS_TEST_POSTGRES_DSN='your-isolated-test-database-DSN' \
   .venv/bin/python benchmarks/collect.py --postgres --output /tmp/aios-evidence-db
+.venv/bin/python benchmarks/report.py /tmp/aios-evidence-db
 ```
 
 The collector refuses existing directories, preserves failed output, records command
@@ -31,6 +32,8 @@ exit codes and compresses lossless raw JSONL. Without `--postgres`, retrieval an
 database tests explicitly skip. It creates test records: use a disposable database.
 The standalone CLI uses `--postgres` with `AIOS_EVAL_POSTGRES_DSN`. No credentials,
 private prompts, hosted model calls, or real model prices are part of these fixtures.
+The report generator checks task/summary counts, refuses incomplete collections or
+failed test events, and derives its tables directly from the compressed observations.
 
 Runtime task rows separate queue delay, provider wait, observed service duration and
 turnaround. Summaries include sample counts, nearest-rank quantiles, outcomes,
