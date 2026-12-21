@@ -1,5 +1,35 @@
 # Implementation status
 
+## Evaluation and optimization delivery
+
+Implemented versioned synthetic fixtures, `aioseval`, a reproducible collector,
+and reports derived from raw observations. The local matrix covers 160 scenarios
+with a warm-up and three measured repeats: 480 runtime samples and 22,200 correct
+arithmetic task outcomes. Worker and provider capacity vary independently. Context
+experiments measure exact source/fact retention across five supported strategies
+and an intentionally lossy summary fixture; routing compares fictional provider
+tables offline. See [evaluation guide](learning/phase-10.md) and
+[saved report](../benchmarks/results/evaluation-20261221/report.md).
+
+Measurements justified returning at the first eligible FCFS candidate. Selection
+microbenchmarks improved, while end-to-end zero-delay timings retained substantial
+overlap. No general speedup or policy superiority is claimed. The original virtual
+schedule output remains byte-for-byte identical. Raw before/after results and
+[interpretation](../benchmarks/results/evaluation-20261221/optimization.md) are preserved.
+
+The collected Go race suite passed 189 test/subtest events, including twelve real
+process-crash boundaries, PostgreSQL retrieval/isolation and loopback MCP fixtures.
+Two child-process helper entrypoints skip in the parent test process as intended.
+`make check` and all nine CLI/gRPC integration tests passed. Collection used PostgreSQL
+14.19, Go 1.27.5,
+and a clean source revision recorded in its metadata. The prior collaboration CI
+run 50864033508 passed; hosted validation of this new delivery is pending.
+
+This is a local synthetic evaluation milestone. No production router, model-quality
+claim, GPU measurement, distributed study, continuous telemetry or remote Python
+worker execution was added. Sustained arrivals, estimate errors and production
+datasets need further studies. Observability and the dashboard are next.
+
 ## Messaging and delegation delivery
 
 Implemented the approved collaboration milestone for durable Go programs. Message
@@ -16,12 +46,12 @@ Race tests also cover concurrent mailbox admission, idempotent delegation, narro
 authority, expiry/revocation and cancellation with an uncertain grandchild.
 `make check`, the PostgreSQL race suite, and nine CLI/gRPC integration tests passed.
 Local testing used the isolated PostgreSQL 14.19 cluster; CI provisions PostgreSQL 17.
-Hosted results for this delivery are pending.
+Hosted CI run 50864033508 passed for the completed collaboration delivery.
 
 This is a host-managed Go workflow API, not a new Python/RPC worker interface. Tool
 permissions, memory grants and external-effect reconciliation retain their boundaries.
 Expiry needs an application deadline policy; arbitrary external consumer effects do
-not become exactly-once. Full evaluation and optimization have not started.
+not become exactly-once. Synthetic evaluation and optimization were added subsequently.
 
 ## Durable execution delivery
 

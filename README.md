@@ -4,7 +4,9 @@ An independent, Go-based userspace runtime for managing autonomous agent executi
 scheduling, model access, budgets, and permissions. Python provides the agent SDK
 and demonstration workloads. The runtime itself is the product.
 
-**Status: durable messaging and bounded delegation.** See the [collaboration guide](docs/learning/phase-9.md),
+**Status: reproducible synthetic evaluations and measured scheduling optimization.**
+See the [evaluation guide](docs/learning/phase-10.md),
+the [collaboration guide](docs/learning/phase-9.md),
 the [recovery guide](docs/learning/phase-8.md),
 the [tool execution guide](docs/learning/phase-7.md),
 the [context and memory guide](docs/learning/phase-6.md)
@@ -146,23 +148,26 @@ make audit           # govulncheck and pip-audit; requires network
 
 Default tests are deterministic and require no paid API. GitHub Actions runs Go
 checks, Python checks on two interpreter versions, wheel installation checks, and
-vulnerability scans. Workflow actions are pinned to commits. CI execution is only
-verified once this repository is pushed; the agent does not commit or push for you.
+vulnerability scans. Workflow actions are pinned to commits. Hosted CI results must
+be checked for the exact pushed revision; local checks do not establish hosted success.
 
 ## Benchmarks and known limits
 
-The [benchmark runner](benchmarks/README.md) provides seeded virtual-time workloads,
-raw observations, policy summaries, and Go selection microbenchmarks. These measure
-simulated scheduling and local selection overhead, not provider or GPU performance.
+The [evaluation tools](benchmarks/README.md) provide seeded virtual-time schedules,
+actual worker/provider-capacity experiments, context retention, synthetic routing,
+raw observations, generated reports and selection microbenchmarks. The providers
+and model characteristics are synthetic; these do not measure real model or GPU performance.
 
 Phase 3 selects each step using FCFS, round robin, priority with aging, or token-aware
 selection. See [scheduling semantics](docs/learning/phase-3.md) for eligibility,
 continuation reservations, and fairness limitations.
-There are no provider integrations, security enforcement, or durable lifecycle
-storage. Budget fields are metadata, not enforced inference allowances yet.
+Central inference adapters enforce their own allowances. Tools enforce host grants,
+quotas and approvals. Durable execution and messaging require explicit Go programs
+and PostgreSQL; the original in-memory runtime and operator RPC are separate.
 An uncooperative Go step cannot be forcibly killed; a shutdown timeout does not
-claim its worker stopped. All state is lost on process exit. Later external
-operations will not carry an exactly-once guarantee.
+claim its worker stopped. In-memory state is lost on process exit, and arbitrary
+external operations do not carry an exactly-once guarantee. Python agent execution
+and inference submission over RPC remain outside the implemented control interface.
 Mid-generation model preemption, GPU scheduling, KV-cache manipulation, Redis,
 microservices, and Kubernetes are outside the MVP.
 
@@ -176,6 +181,6 @@ microservices, and Kubernetes are outside the MVP.
 - [Roadmap and approval gates](docs/roadmap.md)
 - [Implementation and validation status](docs/implementation-status.md)
 
-The next phase is centralized inference and resource accounting. It begins
+The next milestone is observability and the management dashboard. It begins
 only after the user approves its concrete scope. A repository license has not yet
 been selected; research attribution does not grant a license to this project's code.

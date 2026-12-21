@@ -1,8 +1,11 @@
 # Benchmark and evaluation protocol
 
-Status: Phase 3 implements a seeded single-worker virtual-time runner and policy
-microbenchmarks; see [commands and observations](../../benchmarks/README.md).
-The broader experiment suite below remains planned for Phase 10.
+Status: seeded single-worker virtual schedules, repeated actual-worker experiments,
+context retention, synthetic offline routing, crash/security test evidence and
+FCFS selection measurements are implemented. See [commands and definitions](../../benchmarks/README.md)
+and [delivery scope](../learning/phase-10.md). The protocol below also describes
+future production studies: sustained arrivals, token-estimate error, real-provider
+quality/cost, continuous CPU/RSS telemetry and long-running fairness remain unmeasured.
 
 ## Reproducibility
 

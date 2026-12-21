@@ -15,7 +15,7 @@ phases; do not commit, push, publish, or provision paid infrastructure automatic
 | 7 | MCP, quotas, approvals, audit | Authorization and adversarial integration tests | Implemented for trusted host tool execution and bounded MCP HTTP; see learning notes |
 | 8 | Journal, checkpoints, leases, recovery | Crash injection and uncertain-effect handling | Implemented for opt-in versioned durable programs; see recovery guide |
 | 9 | Messaging and bounded delegation | Duplicate delivery, budgets, collaborative demo | Implemented for durable Go programs; see collaboration guide |
-| 10 | Full evaluation and measured optimization | Versioned datasets, raw results, experiment report | Planned |
+| 10 | Full evaluation and measured optimization | Versioned datasets, raw results, experiment report | Implemented for local synthetic workloads; production studies remain separate |
 | 11 | OpenTelemetry, Prometheus, Grafana, React dashboard | Runtime-backed management and observability | Planned |
 | 12 | Compose, image CI, final review; optional Kubernetes | Reproducible deployment and final guarantees review | Planned |
 
@@ -64,8 +64,20 @@ bounded mailboxes, explicit routes, expiry, capability-limited child creation,
 conserved workflow budgets, descendant cancellation and durable child notifications.
 The collaborative demo computes a sum of squares with child agents and an asynchronous
 parent. Single-worker and process-crash tests verify progress without blocking a worker
-on a child. See [collaboration delivery](learning/phase-9.md). Evaluation and measured
-optimization remain the next separate approval gate.
+on a child. See [collaboration delivery](learning/phase-9.md). Evaluation followed in
+the subsequently approved milestone.
+
+## Approved and implemented: Phase 10
+
+The user approved continuation with multiple focused commits and no phase numbers
+in commit messages. Added versioned synthetic task/fact/model fixtures, actual-worker
+and direct-baseline evaluations, independent worker/provider capacity sweeps, context
+retention and fictional offline routing experiments. The collector preserves raw
+observations, environment and command metadata, security/race-test events and crash
+outcomes. The generated report records scope and limitations. Measurements justified
+an FCFS first-eligible fast path with unchanged virtual schedule output. See
+[evaluation delivery](learning/phase-10.md). Observability and the dashboard are the
+next separate approval gate.
 
 ## Approved and implemented: Phase 2
 
