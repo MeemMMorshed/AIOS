@@ -16,10 +16,12 @@ import (
 // must have no side effects. Execute performs exactly the one journaled operation
 // and returns a complete checkpoint. Pure intents may never call external services.
 type DurableProgram struct {
-	Name, Version      string
-	ValidateCheckpoint func(json.RawMessage) error
-	Prepare            func(recovery.Run) (recovery.Intent, error)
-	Execute            func(context.Context, recovery.Run, recovery.Operation) (recovery.Outcome, error)
+	Name, Version        string
+	RequiredCapabilities []string
+	PrepareContext       func(context.Context, recovery.Run) (recovery.Intent, error)
+	ValidateCheckpoint   func(json.RawMessage) error
+	Prepare              func(recovery.Run) (recovery.Intent, error)
+	Execute              func(context.Context, recovery.Run, recovery.Operation) (recovery.Outcome, error)
 }
 
 type DurableConfig struct {
@@ -37,10 +39,14 @@ type DurableStats struct {
 var errDurableStorage = errors.New("durable storage operation failed")
 
 func durableStoreError(err error) error {
-	if err == nil || errors.Is(err, recovery.ErrBudget) || errors.Is(err, recovery.ErrInvalid) {
+	if err == nil || durablePermanent(err) {
 		return err
 	}
 	return errors.Join(errDurableStorage, err)
+}
+
+func durablePermanent(err error) bool {
+	return errors.Is(err, recovery.ErrBudget) || errors.Is(err, recovery.ErrInvalid) || errors.Is(err, recovery.ErrDenied) || errors.Is(err, recovery.ErrDelegation) || errors.Is(err, recovery.ErrMailbox)
 }
 
 // DurableRuntime is an opt-in PostgreSQL-backed worker pool. Its run namespace and
@@ -68,12 +74,23 @@ func NewDurable(store *recovery.Store, cfg DurableConfig, programs []DurableProg
 	}
 	for _, p := range programs {
 		key := p.Name + "/" + p.Version
-		if !validName.MatchString(p.Name) || !validName.MatchString(p.Version) || seen[key] || p.Prepare == nil || p.Execute == nil || p.ValidateCheckpoint == nil {
+		if !validName.MatchString(p.Name) || !validName.MatchString(p.Version) || seen[key] || (p.Prepare == nil && p.PrepareContext == nil) || p.Execute == nil || p.ValidateCheckpoint == nil {
 			return nil, recovery.ErrInvalid
 		}
 		seen[key] = true
+		if len(p.RequiredCapabilities) > 32 {
+			return nil, recovery.ErrInvalid
+		}
+		for _, capability := range p.RequiredCapabilities {
+			if !validName.MatchString(capability) {
+				return nil, recovery.ErrInvalid
+			}
+		}
 	}
 	r := &DurableRuntime{store: store, config: cfg, programs: append([]DurableProgram(nil), programs...), active: map[recovery.Lease]context.CancelFunc{}, stop: make(chan struct{}), done: make(chan struct{})}
+	for i := range r.programs {
+		r.programs[i].RequiredCapabilities = append([]string(nil), r.programs[i].RequiredCapabilities...)
+	}
 	var wg sync.WaitGroup
 	for i := 0; i < cfg.Workers; i++ {
 		wg.Add(1)
@@ -87,6 +104,9 @@ func (r *DurableRuntime) Register(ctx context.Context, spec recovery.Spec) (reco
 	matched := false
 	for _, p := range r.programs {
 		if p.Name == spec.Program && p.Version == spec.CodeVersion {
+			if !recovery.HasCapabilities(spec.Capabilities, p.RequiredCapabilities) {
+				return recovery.Run{}, recovery.ErrDenied
+			}
 			if err := p.ValidateCheckpoint(spec.Checkpoint); err != nil {
 				return recovery.Run{}, recovery.ErrInvalid
 			}
@@ -201,6 +221,12 @@ func (r *DurableRuntime) durableWorker(offset int) {
 		didWork := false
 		for i := 0; i < len(r.programs); i++ {
 			p := r.programs[(offset+i)%len(r.programs)]
+			deliveryCtx, stopDelivery := context.WithTimeout(context.Background(), r.config.DBTimeout)
+			_, deliveryErr := r.store.DeliverFor(deliveryCtx, p.Name, p.Version, 8)
+			stopDelivery()
+			if deliveryErr != nil {
+				r.storageError()
+			}
 			ctx, cancel := context.WithTimeout(context.Background(), r.config.DBTimeout)
 			run, err := r.store.Claim(ctx, p.Name, p.Version, r.config.Owner, r.config.LeaseTTL)
 			cancel()
@@ -288,7 +314,7 @@ func (r *DurableRuntime) durableExecute(run recovery.Run, p DurableProgram) {
 		// Complete may have committed despite a lost response. Abandon is fenced and
 		// can only alter a still-running assignment; it cannot undo a committed step.
 		r.storageError()
-		r.abandon(run.Lease(), !errors.Is(err, recovery.ErrInvalid))
+		r.abandon(run.Lease(), !durablePermanent(err) && !errors.Is(err, recovery.ErrConflict))
 	}
 }
 
@@ -299,6 +325,9 @@ func (r *DurableRuntime) invokeDurable(ctx context.Context, run recovery.Run, p 
 			err = errors.New("durable program panicked")
 		}
 	}()
+	if !recovery.HasCapabilities(run.Capabilities, p.RequiredCapabilities) {
+		return out, recovery.ErrDenied
+	}
 	if err = p.ValidateCheckpoint(run.Checkpoint); err != nil {
 		return out, recovery.ErrInvalid
 	}
@@ -307,7 +336,11 @@ func (r *DurableRuntime) invokeDurable(ctx context.Context, run recovery.Run, p 
 	stop()
 	if errors.Is(err, recovery.ErrNotFound) {
 		var intent recovery.Intent
-		intent, err = p.Prepare(run)
+		if p.PrepareContext != nil {
+			intent, err = p.PrepareContext(ctx, run)
+		} else {
+			intent, err = p.Prepare(run)
+		}
 		if err != nil {
 			return out, err
 		}
