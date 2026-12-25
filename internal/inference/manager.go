@@ -4,6 +4,7 @@ package inference
 import (
 	"context"
 	"errors"
+	"github.com/MeemMMorshed/AIOS/internal/telemetry"
 	"sync"
 	"time"
 )
@@ -87,7 +88,15 @@ func (m *Manager) Stats() Snapshot {
 
 // Complete requires trusted upper bounds, including prompt tokens and maximum output.
 // Cost uses caller-defined integer currency units. Unknown usage retains the reserve.
-func (m *Manager) Complete(ctx context.Context, r Request, tokenBound, costBound int64) (Response, error) {
+func (m *Manager) Complete(ctx context.Context, r Request, tokenBound, costBound int64) (response Response, resultErr error) {
+	ctx, end := telemetry.Begin(ctx, "inference")
+	defer func() {
+		if resultErr != nil {
+			end("failed")
+		} else {
+			end("ok")
+		}
+	}()
 	if r.Model == "" || r.MaxTokens <= 0 || tokenBound < r.MaxTokens || costBound < 0 {
 		return Response{}, errors.New("invalid inference request bounds")
 	}
@@ -126,6 +135,12 @@ func (m *Manager) Complete(ctx context.Context, r Request, tokenBound, costBound
 		out, err := m.invoke(callCtx, r)
 		if callCtx.Err() != nil {
 			err = callCtx.Err()
+		}
+		if h := telemetry.From(ctx); h != nil {
+			var rejected *Rejected
+			if !errors.As(err, &rejected) {
+				h.Usage(out.Tokens, out.Cost, out.UsageKnown && out.Tokens <= tokenBound && out.Cost <= costBound)
+			}
 		}
 		cancel()
 		var rejected *Rejected
@@ -174,6 +189,14 @@ func (m *Manager) Complete(ctx context.Context, r Request, tokenBound, costBound
 	panic("unreachable")
 }
 func (m *Manager) invoke(ctx context.Context, r Request) (out Response, err error) {
+	ctx, end := telemetry.Begin(ctx, "provider")
+	defer func() {
+		if err != nil {
+			end("failed")
+		} else {
+			end("ok")
+		}
+	}()
 	defer func() {
 		if recover() != nil {
 			err = errors.New("provider panicked; usage unknown")

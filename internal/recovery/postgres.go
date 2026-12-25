@@ -259,6 +259,7 @@ func (s *Store) Claim(ctx context.Context, program, version, owner string, ttl t
 		return Run{}, err
 	}
 	if r.State == process.Running {
+		r.Recovered = true
 		op, e := readOperation(ctx, tx, id, r.Step)
 		if e != nil && !errors.Is(e, ErrNotFound) {
 			return Run{}, e

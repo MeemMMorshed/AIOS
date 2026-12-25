@@ -65,6 +65,38 @@ func claim(t *testing.T, s *Store, program, owner string) Run {
 	}
 	return r
 }
+
+func TestRecoveryClaimMetadata(t *testing.T) {
+	s, program := database(t)
+	created := createRun(t, s, program)
+	run := claim(t, s, program, "first")
+	if run.Recovered {
+		t.Fatal("new work classified as recovery")
+	}
+	ctx := context.Background()
+	if _, err := s.Plan(ctx, run.Lease(), intent(true)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Dispatch(ctx, run.Lease()); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Complete(ctx, run.Lease(), Outcome{Checkpoint: json.RawMessage(`{"count":1}`), Result: json.RawMessage(`1`), Next: process.Ready, UsageKnown: true}); err != nil {
+		t.Fatal(err)
+	}
+	run = claim(t, s, program, "second")
+	if run.Recovered {
+		t.Fatal("continuation classified as recovery")
+	}
+	expire(t, s, created.ID)
+	run = claim(t, s, program, "third")
+	if !run.Recovered {
+		t.Fatal("expired lease recovery unmarked")
+	}
+	stored, err := s.Get(ctx, run.ID)
+	if err != nil || stored.Recovered {
+		t.Fatal("claim metadata persisted", err)
+	}
+}
 func intent(pure bool) Intent {
 	i := Intent{Name: "count", Input: json.RawMessage(`{"value":1}`), Pure: pure}
 	if !pure {

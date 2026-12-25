@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/MeemMMorshed/AIOS/internal/telemetry"
 	"regexp"
 	"sync"
 	"time"
@@ -195,6 +196,22 @@ func (e *Executor) Approve(principal, run string, request Request, expires time.
 }
 
 func (s *Session) Execute(ctx context.Context, request Request) (out json.RawMessage, err error) {
+	ctx, end := telemetry.Begin(ctx, "tool")
+	defer func() {
+		result := "failed"
+		switch {
+		case err == nil:
+			result = "ok"
+		case errors.Is(err, ErrDenied):
+			result = "denied"
+			telemetry.From(ctx).Event("permission_denied")
+		case errors.Is(err, ErrApproval):
+			result = "approval_required"
+		case errors.Is(err, ErrQuota):
+			result = "quota"
+		}
+		end(result)
+	}()
 	e := s.executor
 	d, r, err := e.validate(request)
 	e.mu.Lock()

@@ -102,6 +102,21 @@ func (m *Manager) Get(id string) (ACB, error) {
 	return clone(r.acb), nil
 }
 
+// SetPriority affects subsequent dispatches; it never preempts an active step.
+func (m *Manager) SetPriority(id string, priority int) (ACB, error) {
+	if priority < 0 || priority > 9 {
+		return ACB{}, errors.New("priority must be 0..9")
+	}
+	return m.update(id, func(r *record) error {
+		if r.acb.State.Terminal() {
+			return ErrTransition
+		}
+		r.acb.Priority = priority
+		m.event(r, r.acb.State, "priority_changed")
+		return nil
+	})
+}
+
 func (m *Manager) List(activeOnly bool) []ACB {
 	m.mu.Lock()
 	defer m.mu.Unlock()

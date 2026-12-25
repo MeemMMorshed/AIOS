@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"go.opentelemetry.io/otel/propagation"
 	"io"
 	"net/http"
 	"net/url"
@@ -45,6 +46,7 @@ func (p *HTTPProvider) Complete(ctx context.Context, r Request) (Response, error
 	if p.key != "" {
 		req.Header.Set("Authorization", "Bearer "+p.key)
 	}
+	propagation.TraceContext{}.Inject(ctx, propagation.HeaderCarrier(req.Header))
 	res, err := p.client.Do(req)
 	if err != nil {
 		return Response{}, errors.New("provider transport failed; usage unknown")

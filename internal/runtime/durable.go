@@ -10,6 +10,7 @@ import (
 
 	"github.com/MeemMMorshed/AIOS/internal/process"
 	"github.com/MeemMMorshed/AIOS/internal/recovery"
+	"github.com/MeemMMorshed/AIOS/internal/telemetry"
 )
 
 // DurableProgram is trusted versioned host code. Prepare and ValidateCheckpoint
@@ -25,6 +26,7 @@ type DurableProgram struct {
 }
 
 type DurableConfig struct {
+	Telemetry                                      *telemetry.Hub
 	Owner                                          string
 	Workers                                        int
 	PollInterval, LeaseTTL, StepTimeout, DBTimeout time.Duration
@@ -231,6 +233,9 @@ func (r *DurableRuntime) durableWorker(offset int) {
 			run, err := r.store.Claim(ctx, p.Name, p.Version, r.config.Owner, r.config.LeaseTTL)
 			cancel()
 			if err != nil {
+				if errors.Is(err, recovery.ErrUncertain) {
+					r.config.Telemetry.Event("outcome_unknown")
+				}
 				if !errors.Is(err, recovery.ErrNoWork) && !errors.Is(err, recovery.ErrUncertain) {
 					r.storageError()
 				}
@@ -255,6 +260,12 @@ func (r *DurableRuntime) durableWorker(offset int) {
 
 func (r *DurableRuntime) durableExecute(run recovery.Run, p DurableProgram) {
 	ctx, cancel := context.WithTimeout(context.Background(), r.config.StepTimeout)
+	ctx, end := telemetry.Begin(r.config.Telemetry.Context(ctx, run.ID, run.RootID), "durable_step")
+	outcome := "failed"
+	defer func() { end(outcome) }()
+	if run.Recovered {
+		r.config.Telemetry.Event("recovery_claim")
+	}
 	r.mu.Lock()
 	if r.closing {
 		r.mu.Unlock()
@@ -298,6 +309,9 @@ func (r *DurableRuntime) durableExecute(run recovery.Run, p DurableProgram) {
 		err = ctx.Err()
 	}
 	if err != nil {
+		if errors.Is(err, recovery.ErrDenied) {
+			r.config.Telemetry.Event("permission_denied")
+		}
 		r.mu.Lock()
 		interrupted := r.closing || errors.Is(err, errDurableStorage)
 		r.mu.Unlock()
@@ -307,14 +321,35 @@ func (r *DurableRuntime) durableExecute(run recovery.Run, p DurableProgram) {
 		r.abandon(run.Lease(), interrupted)
 		return
 	}
-	dbctx, stop := context.WithTimeout(context.Background(), r.config.DBTimeout)
+	dbctx, stop := context.WithTimeout(context.WithoutCancel(ctx), r.config.DBTimeout)
+	dbctx, checkpointEnd := telemetry.Begin(dbctx, "checkpoint")
 	err = r.store.Complete(dbctx, run.Lease(), out)
+	if err != nil {
+		checkpointEnd("failed")
+	} else {
+		checkpointEnd("ok")
+	}
 	stop()
 	if err != nil {
+		outcome = "unknown"
 		// Complete may have committed despite a lost response. Abandon is fenced and
 		// can only alter a still-running assignment; it cannot undo a committed step.
 		r.storageError()
 		r.abandon(run.Lease(), !durablePermanent(err) && !errors.Is(err, recovery.ErrConflict))
+	} else {
+		outcome = "ok"
+		r.config.Telemetry.Event("checkpoint_committed")
+		if out.Actions != nil {
+			for range out.Actions.Send {
+				r.config.Telemetry.Event("message_send_action")
+			}
+			for range out.Actions.Acknowledge {
+				r.config.Telemetry.Event("message_ack_action")
+			}
+			for range out.Actions.Delegate {
+				r.config.Telemetry.Event("delegation_action")
+			}
+		}
 	}
 }
 

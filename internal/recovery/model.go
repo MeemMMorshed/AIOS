@@ -40,6 +40,8 @@ type Spec struct {
 // Run is a detached durable snapshot. One run owns one stable agent identity.
 // Checkpoint is application state, not a Go/Python stack or an in-memory manager.
 type Run struct {
+	// Recovered is claim metadata, not part of the durable snapshot.
+	Recovered bool `json:"-"`
 	Spec
 	ID, AgentID                                 string
 	SchemaVersion                               int

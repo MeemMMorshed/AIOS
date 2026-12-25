@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"go.opentelemetry.io/otel/propagation"
 	"io"
 	"mime"
 	"net"
@@ -102,6 +103,7 @@ func (c *MCPClient) Close(ctx context.Context) error {
 }
 
 func (c *MCPClient) headers(r *http.Request) {
+	propagation.TraceContext{}.Inject(r.Context(), propagation.HeaderCarrier(r.Header))
 	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set("Accept", "application/json, text/event-stream")
 	r.Header.Set("MCP-Protocol-Version", protocolVersion)
