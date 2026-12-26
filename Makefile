@@ -26,10 +26,21 @@ build:
 	$(GO) build -trimpath -o bin/aiostools ./cmd/aiostools
 	$(GO) build -trimpath -o bin/aiosrecover ./cmd/aiosrecover
 	$(GO) build -trimpath -o bin/aioscollab ./cmd/aioscollab
+	$(GO) build -trimpath -o bin/aiosweb ./cmd/aiosweb
+
+.PHONY: dashboard-setup dashboard-build dashboard-test
+dashboard-setup:
+	cd dashboard && npm ci --ignore-scripts --cache ../.cache/npm
+
+dashboard-build:
+	cd dashboard && npm run lint && npm run build
+
+dashboard-test:
+	cd dashboard && PLAYWRIGHT_BROWSERS_PATH=../.cache/playwright npm test
 
 .PHONY: test-tools-integration demo-tools
 test-tools-integration:
-	AIOS_TEST_MCP_HTTP=1 $(GO) test -race -count=1 ./internal/tools ./internal/runtime
+	AIOS_TEST_MCP_HTTP=1 AIOS_TEST_TELEMETRY_HTTP=1 $(GO) test -race -count=1 ./internal/tools ./internal/runtime ./internal/telemetry
 
 demo-tools:
 	$(GO) run ./cmd/aiostools --approve
@@ -76,7 +87,7 @@ test-python:
 lint: lint-go lint-python
 
 lint-go:
-	@unformatted="$$($(GOFMT) -l cmd internal)" || exit $$?; test -z "$$unformatted" || { printf '%s\n' "$$unformatted"; exit 1; }
+	@unformatted="$$($(GOFMT) -l cmd internal benchmarks)" || exit $$?; test -z "$$unformatted" || { printf '%s\n' "$$unformatted"; exit 1; }
 	$(GO) vet ./...
 
 lint-python:
@@ -88,7 +99,7 @@ lint-python:
 	$(PYTHON) -m ruff format --check benchmarks/*.py
 
 fmt:
-	$(GOFMT) -w cmd internal
+	$(GOFMT) -w cmd internal benchmarks
 	$(PYTHON) -m ruff format sdk/python
 
 package-python:
