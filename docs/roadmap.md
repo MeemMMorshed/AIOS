@@ -16,7 +16,7 @@ phases; do not commit, push, publish, or provision paid infrastructure automatic
 | 8 | Journal, checkpoints, leases, recovery | Crash injection and uncertain-effect handling | Implemented for opt-in versioned durable programs; see recovery guide |
 | 9 | Messaging and bounded delegation | Duplicate delivery, budgets, collaborative demo | Implemented for durable Go programs; see collaboration guide |
 | 10 | Full evaluation and measured optimization | Versioned datasets, raw results, experiment report | Implemented for local synthetic workloads; production studies remain separate |
-| 11 | OpenTelemetry, Prometheus, Grafana, React dashboard | Runtime-backed management and observability | Planned |
+| 11 | OpenTelemetry, Prometheus, Grafana, React dashboard | Runtime-backed management and observability | Implemented for a local operator console and opt-in telemetry; see observability guide |
 | 12 | Compose, image CI, final review; optional Kubernetes | Reproducible deployment and final guarantees review | Planned |
 
 ## MVP gate after Phase 5
@@ -76,8 +76,19 @@ retention and fictional offline routing experiments. The collector preserves raw
 observations, environment and command metadata, security/race-test events and crash
 outcomes. The generated report records scope and limitations. Measurements justified
 an FCFS first-eligible fast path with unchanged virtual schedule output. See
-[evaluation delivery](learning/phase-10.md). Observability and the dashboard are the
-next separate approval gate.
+[evaluation delivery](learning/phase-10.md). Observability followed in the next
+approved milestone.
+
+## Approved and implemented: Phase 11
+
+The user approved continuation and retained the preference for multiple focused
+commits without phase numbers. Added bounded metrics/spans, optional OTLP export,
+payload-free logs, durable checkpoint/recovery observations, and a loopback operator
+HTTP service. The React/TypeScript console supports real lifecycle controls,
+priority/policy changes, exact-operation approvals, history/spans, runtime metrics
+and recorded benchmark comparisons. Prometheus/Grafana files were validated locally;
+Chromium covers desktop/mobile workflows. See [delivery and limits](learning/phase-11.md).
+Deployment and final review remain the next separate approval gate.
 
 ## Approved and implemented: Phase 2
 

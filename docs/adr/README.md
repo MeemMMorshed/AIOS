@@ -18,3 +18,4 @@ superseding record when evidence changes the design.
 | [0009](0009-tool-security.md) | Runtime-enforced tool authorization |
 | [0010](0010-recovery-guarantees.md) | Journal and reconcile uncertain external effects |
 | [0011](0011-model-routing.md) | Deterministic, capability-aware model routing |
+| [0012](0012-local-console-and-observability.md) | Local console and bounded observability |

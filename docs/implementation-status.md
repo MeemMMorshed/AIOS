@@ -1,5 +1,35 @@
 # Implementation status
 
+## Observability and operator dashboard delivery
+
+Implemented `aiosweb`, an authenticated loopback HTTP adapter and a React/TypeScript
+console. It manages server-owned in-memory programs through the runtime API: create,
+start, pending pause/cancel, wake/resume, priority changes and idle scheduler changes.
+It displays actual state, IDs, queue/worker samples, charged usage, permissions,
+retained history/spans and exact calculator approval requests. Recorded benchmark
+tables are loaded from saved evaluation artifacts. See [setup](../observability/README.md)
+and [learning notes](learning/phase-11.md).
+
+Added Prometheus metrics with fixed labels, a 512-span local ring, optional bounded
+OTLP HTTP export, JSON operation logs, and context propagation into inference/tools
+and configured HTTP/MCP endpoints. Durable hosts can opt in to checkpoint/recovery
+and workflow action observations. Run/root identity correlates durable work; trace
+parents are not persisted across restart or message delivery. Neither private
+payloads nor credentials are logged by this instrumentation.
+
+Verification passed Go race/format/vet checks, Python package tests, nine CLI/gRPC
+integration tests, Chromium desktop/mobile workflows, PostgreSQL correctness checks,
+MCP transport checks and real OTLP protobuf export. Go/Python/npm dependency audits
+reported no known vulnerabilities. Prometheus 3.17.0 validated scrape syntax; a
+temporary Grafana 13.4.1 instance imported the datasource and nine-panel dashboard.
+The temporary instance was removed. Hosted CI for this delivery is checked separately
+after push; the prior evaluation run 50929222303 passed.
+
+This remains a local single-operator console, not a public service or an administration
+API for arbitrary durable programs. The console's inference is synthetic; it does
+not add paid model use or remote Python execution. Telemetry is bounded and lossy;
+the durable journal remains the correctness source. Deployment/final review is next.
+
 ## Evaluation and optimization delivery
 
 Implemented versioned synthetic fixtures, `aioseval`, a reproducible collector,
@@ -260,26 +290,19 @@ also failed HTTPS verification during metadata lookup. System curl and an explic
 trusted system CA bundle resolved it without disabling TLS verification. No code
 test failures have been suppressed.
 
-## Not implemented
+## Current limits
 
-Wall-clock fairness guarantees, inference budget enforcement,
-providers, RPCs, Python runtime client methods, tools, authorization, context/memory
-managers, PostgreSQL, checkpoints, messages, model evaluations, telemetry exporters,
-dashboard, containers, and deployment are future work. Current queue/worker stats
-are local snapshots, not Prometheus/OpenTelemetry integration.
-
-Benchmark results cover simulated scheduling and policy selection overhead only;
-they do not establish production throughput, security, or crash recovery.
-Budget, permissions, and memory/checkpoint references remain metadata. Priority
-affects scheduling. All state is lost on process exit. A Go step that ignores cancellation
-can outlive a shutdown call; the runtime does not sandbox arbitrary code. Terminal records
-remain until process exit and count against the configured run-record limit.
-No package has been published. Phase 2 was committed and pushed on explicit user
-request; Phase 3 changes remain uncommitted.
-No project code license has been selected.
+Production workloads/model quality, wall-clock fairness guarantees, remote Python
+agent execution, persistent browser sessions, public multi-tenant authorization,
+distributed trace parentage across durable message delivery, and deployment remain
+outside the implemented scope. Synthetic evaluations and fault fixtures do not
+establish production throughput or an exactly-once external-effect guarantee.
+Durability is opt-in; the original runtime and operator console retain state only
+in memory. An uncooperative Go step may outlive shutdown. Terminal in-memory records
+count against the retained-run limit. No package has been published and no project
+code license has been selected.
 
 ## Next gate
 
-Review and approve [Phase 4's concrete scope](roadmap.md#next-proposal-phase-4):
-central inference accounting, provider adapters, limits, and failure tests. Later phases still require
-their own approval.
+Deployment and final review: reproducible Compose/image builds, CI/CD and a final
+guarantees review. Optional Kubernetes remains a separate choice. See the [roadmap](roadmap.md).

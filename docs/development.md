@@ -6,6 +6,19 @@ Use Go 1.27.5 (the version in `go.mod`), Python 3.11+, Make, and a C compiler.
 `GOTOOLCHAIN=local` in the Makefile prevents implicit Go toolchain downloads.
 CI targets Linux; local validation also runs on macOS arm64.
 
+The optional React dashboard uses Node 24 LTS with a committed npm lockfile:
+
+```sh
+make dashboard-setup dashboard-build build
+cd dashboard && PLAYWRIGHT_BROWSERS_PATH=../.cache/playwright npx --no-install playwright install chromium
+```
+
+From the repository root, `make dashboard-test` runs Chromium against the real local
+Go server. Linux browser setup may need Playwright's `install --with-deps chromium`.
+`make check` keeps Go/Python checks independent of Node; the separate dashboard CI
+job checks formatting, types, production build, npm audit and browser workflows.
+See [launch instructions and credentials](../observability/README.md).
+
 Install Go using https://go.dev/doc/install. An optional `.tools/go` installation
 is automatically selected by Make. Override `GO` and `GOFMT` together to use a
 different installation. Caches are scoped to this repository.
