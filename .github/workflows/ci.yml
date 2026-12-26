@@ -13,6 +13,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  dashboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - run: make dashboard-setup dashboard-build
+      - run: cd dashboard && npm audit --audit-level=moderate
+      - run: go build -trimpath -o bin/aiosweb ./cmd/aiosweb
+      - run: cd dashboard && PLAYWRIGHT_BROWSERS_PATH=../.cache/playwright npx --no-install playwright install --with-deps chromium
+      - run: make dashboard-test
+
   go:
     runs-on: ubuntu-latest
     timeout-minutes: 15

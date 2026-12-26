@@ -11,6 +11,10 @@ __pycache__/
 .ruff_cache/
 .coverage
 coverage.out
+dashboard/node_modules/
+dashboard/dist/
+dashboard/test-results/
+dashboard/playwright-report/
 .env
 .env.*
 !.env.example
