@@ -17,7 +17,7 @@ phases; do not commit, push, publish, or provision paid infrastructure automatic
 | 9 | Messaging and bounded delegation | Duplicate delivery, budgets, collaborative demo | Implemented for durable Go programs; see collaboration guide |
 | 10 | Full evaluation and measured optimization | Versioned datasets, raw results, experiment report | Implemented for local synthetic workloads; production studies remain separate |
 | 11 | OpenTelemetry, Prometheus, Grafana, React dashboard | Runtime-backed management and observability | Implemented for a local operator console and opt-in telemetry; see observability guide |
-| 12 | Compose, image CI, final review; optional Kubernetes | Reproducible deployment and final guarantees review | Planned |
+| 12 | Compose, image CI, final review; optional Kubernetes | Reproducible deployment and final guarantees review | Implemented for local Compose; optional Kubernetes deferred |
 
 ## MVP gate after Phase 5
 
@@ -88,7 +88,7 @@ HTTP service. The React/TypeScript console supports real lifecycle controls,
 priority/policy changes, exact-operation approvals, history/spans, runtime metrics
 and recorded benchmark comparisons. Prometheus/Grafana files were validated locally;
 Chromium covers desktop/mobile workflows. See [delivery and limits](learning/phase-11.md).
-Deployment and final review remain the next separate approval gate.
+Deployment and final review were subsequently approved and implemented; see the [delivery guide](learning/phase-12.md).
 
 ## Approved and implemented: Phase 2
 
@@ -149,3 +149,12 @@ release. Real provider tests remain opt-in and financially bounded. Provider
 requests consume centrally managed allowances; simulated scheduler demands remain
 distinct from measured provider usage. The user approved Phase 4. See
 [delivery and remaining scope](learning/phase-4.md).
+
+## Approved and implemented: Phase 12
+
+Digest-pinned images, local Compose profiles, bounded mounted credentials, explicit
+container networking, image/deployment CI, backup/restore validation and final
+architecture review. See [deployment](../deployments/README.md) and the
+[guarantees review](architecture/final-review.md). This closes the local delivery
+milestone, not the broader Python worker MVP gap. Kubernetes and public deployment
+remain separate choices. Further functional scope requires a concrete proposal.

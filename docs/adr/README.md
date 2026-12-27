@@ -19,3 +19,4 @@ superseding record when evidence changes the design.
 | [0010](0010-recovery-guarantees.md) | Journal and reconcile uncertain external effects |
 | [0011](0011-model-routing.md) | Deterministic, capability-aware model routing |
 | [0012](0012-local-console-and-observability.md) | Local console and bounded observability |
+| [0013](0013-local-container-delivery.md) | Local containers and explicit persistence boundaries |

@@ -1,5 +1,9 @@
 # Local monitoring
 
+For the container stack with internal service DNS, separate mounted credentials and
+persistent monitoring volumes, use the [Compose deployment guide](../deployments/README.md).
+The native loopback configuration below remains available.
+
 `aiosweb` exposes authenticated Prometheus metrics, bounded OpenTelemetry traces,
 and structured JSON operation logs. The files here provision a Prometheus scrape
 target and a nine-panel Grafana dashboard. They do not launch a permanent stack.

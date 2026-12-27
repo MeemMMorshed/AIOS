@@ -64,7 +64,7 @@ senders. Slow telemetry subscribers have bounded buffers and cannot block execut
 
 Graceful shutdown stops admission, stops new dispatch, drains active operations
 within a deadline, cancels remaining work, records outcomes, and waits for owned
-goroutines. Durability comes later; the MVP cannot recover from abrupt termination.
+goroutines. The in-memory runtime cannot recover from abrupt termination; the separate durable runtime uses PostgreSQL checkpoints and leases.
 
 Tests: policy ordering, aging with a fake clock, queue bounds, cancelled selection,
 permit release on every exit, concurrent producers, worker limits, and shutdown.

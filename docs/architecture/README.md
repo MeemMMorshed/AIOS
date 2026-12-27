@@ -1,84 +1,75 @@
 # Runtime architecture
 
-Status: the Process Manager and bounded mock runtime are implemented in Phase 2;
-see [the current execution guide](core-runtime.md). Other manager interfaces below
-remain design contracts. Introduce each interface with its first consumer rather than creating
-empty packages. This userspace design is inspired by
-[Mei et al., AIOS](https://arxiv.org/html/2403.16971v5); all implementation is independent.
+AIOS is a userspace Go runtime with explicit composition roots. The console,
+gRPC control host, inference/tool demos and durable workers select the components
+they need; they are not one automatically shared distributed runtime. See
+[implementation status](../implementation-status.md) for delivery evidence and
+[the final review](final-review.md) for guarantees and gaps. The architecture is
+inspired by [Mei et al., AIOS](https://arxiv.org/html/2403.16971v5); this implementation
+and its measurements are independent.
 
-## Ownership
+## Implemented ownership
 
-| Component | State owned | Proposed operations / boundary |
+| Component | State owned | Boundary |
 |---|---|---|
-| Runtime coordinator | Step progression and correlation | Submit, advance, stop; composes managers |
-| Process Manager | ACBs, lifecycle versions, execution history | Register, start, pause, resume, cancel, restart, get, list, history |
-| Scheduler | Ready queues and ordering | Enqueue, remove, select, complete, snapshot; no provider I/O |
-| LLM Resource Manager | Reservations, provider capacity, usage ledger | Submit, cancel, settle; only provider credential holder |
-| Context Manager | Message groups and snapshots | Append, prepare, snapshot, restore |
-| Memory Manager | Namespaced records and grants | Put, get, query, expire; semantic search later |
-| Tool Manager | Registry and operation records | Register, discover, validate, invoke, query outcome |
-| Security Manager | Principals, capabilities, policy versions | Authorize principal/action/resource; approve exact operation |
-| Communication Manager | Bounded mailboxes and delivery records | Send, receive, acknowledge, delegate |
-| Checkpoint Manager | Durable snapshots and execution ownership | Save, claim, renew, recover |
-| Observability | Events, counters, trace propagation | Consume structured events; never advance execution |
+| Runtime coordinator | Step progression, queues, bounded workers | Register, control, dispatch, wait, shutdown |
+| Process Manager | In-memory ACBs, lifecycle versions/history | Only writer of in-memory process state |
+| Scheduler | Ordering policy | FCFS, per-agent RR, priority aging, token eligibility; no provider I/O |
+| Inference Manager | In-memory reservations, provider capacity, account usage | Bounded calls/retries and conservative unknown usage |
+| Context Manager | Message groups and snapshots | Full/window/token/summary/retrieval strategies |
+| Memory Store | Namespaced PostgreSQL records and grants | Authorized reads, expiry, revision checks, exact vector search |
+| Tool Executor | Capabilities, quotas, approvals and operation records | Host-owned calculator/file/MCP calls; no arbitrary shell |
+| Durable Store/Runtime | Run leases, operation journal, checkpoints, durable budgets | Fenced transitions, atomic completion, explicit reconciliation |
+| Workflow extension | Outboxes, mailbox acknowledgements, child allocations | Transactional send/delegate, narrowed authority, bounded trees |
+| Management adapter | HTTP authority, credentials, bounded request admission | Calls runtime methods; never mutates ACBs directly |
+| Telemetry | Fixed metrics, bounded span ring/export queue | Observes events; never advances correctness state |
 
-The Process Manager is the only lifecycle writer. The inference ledger is the
-authoritative source for budget reservations; the ACB shows a snapshot. Managers
-return copied records and accept narrow values, not shared mutable maps. The
-composition root injects dependencies. Cross-component consistency is orchestrated
-explicitly, with durable transactions introduced in Phase 8.
+The in-memory inference ledger and the durable operation ledger are distinct
+contracts. Hosts must connect trusted program operations to their external adapters;
+loading a package does not automatically centralize every possible resource access.
+Composition roots inject dependencies. APIs return copied records and narrow values,
+not mutable shared maps. Durable checkpoint/budget/workflow changes use PostgreSQL
+transactions; in-memory state uses mutexes and channel notifications.
 
 ```mermaid
 flowchart TB
-    CLI[Workload submitter] --> API[gRPC transport]
-    PY[Python agent workers] <--> API
-    API --> AUTH[Identity and authorization]
-    subgraph GO[Single Go runtime]
-        AUTH --> R[Coordinator]
-        R <--> P[Process Manager]
-        R --> S[Scheduler: bounded queues]
-        S --> E[Bounded executors]
-        E --> L[LLM Resource Manager]
-        E --> T[Tool Manager]
-        L --> C[Context Manager]
-        R --> M[Memory Manager]
-        R -.-> I[Communication Manager]
-        R -.-> K[Checkpoint Manager]
-        R --> O[Events and metrics]
-        L --> O
-        T --> O
-    end
-    L --> PROVIDER[Simulated / OpenAI-compatible / Ollama]
-    T --> DATA[Controlled read-only data]
-    T -.-> MCP[Approved MCP servers]
-    M -.-> DB[(PostgreSQL)]
-    K -.-> DB
-    O -.-> MON[Prometheus / OpenTelemetry / Grafana]
-    DASH[Dashboard: later] -.-> API
+    PY[Python control SDK] --> RPC[aiosrpc: gRPC control host]
+    RPC --> MEM[Bounded in-memory runtime]
+    BROWSER[React console] --> WEB[aiosweb: HTTP management host]
+    WEB --> OWN[Console in-memory runtime]
+    WEB --> METRICS[Prometheus and optional OTLP]
+    METRICS --> GRAFANA[Grafana]
+    HOST[Trusted Go program hosts] --> INFER[Inference and provider adapters]
+    HOST --> TOOLS[Authorized tool executor and MCP]
+    HOST --> CONTEXT[Context strategies and memory grants]
+    CONTEXT --> DB[(PostgreSQL)]
+    WORKER[aioscollab / aiosrecover] --> DURABLE[Durable runtime and workflow journal]
+    DURABLE --> DB
 ```
 
-This diagram describes the target system, including unimplemented solid nodes;
-the current runtime has no API, provider, or tool integrations. The future browser API will use REST/SSE rather
-than requiring browser-native gRPC. API and internal manager calls both enforce
-authorization. Neither metrics consumers nor the dashboard can mutate ACBs directly.
+Each in-memory composition root has its own state. `aiosweb --rpc-address` can
+explicitly share its runtime with a loopback gRPC listener. The default Compose
+worker and dashboard remain separate. Durable programs and private memory can use
+PostgreSQL, but the console never exposes arbitrary checkpoints or private records.
 
-## Language boundary and execution model
+## Language and execution boundaries
 
-Go owns concurrency, resource allocation, provider/tool access, lifecycle, storage,
-and coordination. Python owns agent decision logic, typed SDK models, examples,
-and evaluations. A Python step returns an action; it does not acquire privileged
-resources directly. SDK methods will construct typed actions or call authorized
-runtime APIs. They never convey authority simply by naming an agent ID.
+Go owns execution, resource access, lifecycle and persistence. Python currently
+provides a typed **control** SDK and demonstrations: register server-owned kinds,
+control them, wait and inspect history. Python worker execution and inference/action
+submission over RPC are future work. The broader original MVP gate remains unmet.
+No agent gains authority simply by naming another agent or run ID.
 
-One bounded step is active per run. Waiting for an operation releases the step
-executor. Provider and tool capacity are independently limited. A coordinator
-must not hold its coordination lock across agent code or external I/O. Phase 2 uses
-short mutex-protected updates and channel notifications; the replaceable scheduling
-engine comes in Phase 3. Revisit sharding only after measurement.
+One cooperative step is active per in-memory run. Returning a Waiting transition
+releases its executor; a synchronous provider call inside a step occupies the worker
+until it returns. Provider/tool capacity is independently bounded. Coordinator locks
+are not held across agent code or external I/O. Cancellation cannot forcibly interrupt
+an uncooperative Go function. Durable workers additionally fence ownership with leases;
+lease expiry cannot prove that an external effect did not happen.
 
 ## Detailed contracts
 
-- [Implemented Phase 2 runtime](core-runtime.md)
+- [In-memory runtime](core-runtime.md)
 - [Agent execution, ACB, and lifecycle](execution.md)
 - [Scheduling and concurrency](scheduling.md)
 - [Inference, context, and memory](resources.md)
@@ -86,7 +77,9 @@ engine comes in Phase 3. Revisit sharding only after measurement.
 - [Persistence and recovery](recovery.md)
 - [Messaging and delegation](messaging.md)
 - [Benchmark methodology](benchmarks.md)
+- [Local deployment](../../deployments/README.md)
 - [Decision records](../adr/README.md)
 
-Go/Python boundaries use versioned Protocol Buffers in Phase 5. gRPC is not used
-between Go packages. No Redis or microservices are justified for a single runtime.
+Protocol Buffers version the external control interface. Go packages call each other
+directly. The current evidence does not justify Redis, Kubernetes or splitting the
+runtime into independent network services.

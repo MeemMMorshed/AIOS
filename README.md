@@ -4,7 +4,9 @@ An independent, Go-based userspace runtime for managing autonomous agent executi
 scheduling, model access, budgets, and permissions. Python provides the agent SDK
 and demonstration workloads. The runtime itself is the product.
 
-**Status: local management dashboard and runtime observability.**
+**Status: local Compose deployment, dashboard, durable workflows and runtime observability.**
+See the [container deployment guide](deployments/README.md) and
+[architecture guarantees review](docs/architecture/final-review.md).
 See the [dashboard and monitoring setup](observability/README.md),
 the [observability guide](docs/learning/phase-11.md),
 the [evaluation guide](docs/learning/phase-10.md),
@@ -48,7 +50,9 @@ the paper's inference-interruption mechanism.
 Requirements: Go **1.27.5**, Python **3.11 or newer** (CI targets 3.11 and 3.14),
 Make, and a C compiler for Go's race detector. Install Go from
 [the official downloads](https://go.dev/dl/) and follow its platform instructions.
-Docker, PostgreSQL, protoc, model credentials, and GPUs are unnecessary for Phase 3.
+Docker and PostgreSQL are optional for the in-memory demos. The Compose setup uses
+Docker; durable integration tests use PostgreSQL. No model credentials or GPU are
+needed for the supplied synthetic workloads.
 
 ```sh
 make setup-python
@@ -183,6 +187,7 @@ microservices, and Kubernetes are outside the MVP.
 - [Roadmap and approval gates](docs/roadmap.md)
 - [Implementation and validation status](docs/implementation-status.md)
 
-The next milestone is deployment and final review. It begins
-only after the user approves its concrete scope. A repository license has not yet
-been selected; research attribution does not grant a license to this project's code.
+The local deployment milestone is complete. The next functional proposal should
+address the remaining Python worker/action protocol and inference RPC gap; it needs
+explicit scope approval. A repository license has not yet been selected; research
+attribution does not grant a license to this project's code.

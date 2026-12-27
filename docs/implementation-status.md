@@ -1,5 +1,35 @@
 # Implementation status
 
+## Local deployment and final review delivery
+
+Added a digest-pinned multi-stage image, a non-root scratch runtime, mounted secret
+configuration, an explicit container listener boundary, a Go health probe and local
+Compose profiles for console, monitoring and durable workflows. Added image/deployment
+CI, operating instructions, backup/restore procedures and an architecture guarantees
+review. See [deployment](../deployments/README.md), [learning notes](learning/phase-12.md)
+and [final review](architecture/final-review.md).
+
+Local verification passed `make check` and both Chromium console tests. The isolated
+Compose test passed real browser authority/authentication checks, a console run,
+Prometheus scraping, authenticated Grafana provisioning, sum-of-squares completion,
+container recreation and PostgreSQL archive restoration into a separate database.
+It confirms durable sum 29 survives while console runs reset. Test containers and
+volumes were removed. Independent local arm64 builds produced identical bytes and
+modes for all 14 runtime files; both reproduced all 500 seeded virtual schedule rows.
+The final source-only context is about 1 MB. The image-content check confirmed the
+non-root scratch contents. Hosted amd64 checks are verified against the final pushed
+revision separately.
+
+The initial Compose attempt exposed an incorrectly quoted tmpfs list; it was corrected
+before the passing run. Build-context review excluded host dependencies, generated
+frontend output and unrelated benchmark artifacts. Container logs now rotate. The
+architecture overview was corrected to reflect implemented components and the actual
+Python control-only boundary.
+
+This is local delivery, not a public hosting deployment or completion of the original
+Python worker MVP gate. No image/package was published, no paid service provisioned,
+and no code license selected. Kubernetes remains optional and unimplemented.
+
 ## Observability and operator dashboard delivery
 
 Implemented `aiosweb`, an authenticated loopback HTTP adapter and a React/TypeScript
@@ -28,7 +58,8 @@ after push; the prior evaluation run 50929222303 passed.
 This remains a local single-operator console, not a public service or an administration
 API for arbitrary durable programs. The console's inference is synthetic; it does
 not add paid model use or remote Python execution. Telemetry is bounded and lossy;
-the durable journal remains the correctness source. Deployment/final review is next.
+the durable journal remains the correctness source. Local deployment/final review
+was subsequently implemented.
 
 ## Evaluation and optimization delivery
 
@@ -294,7 +325,7 @@ test failures have been suppressed.
 
 Production workloads/model quality, wall-clock fairness guarantees, remote Python
 agent execution, persistent browser sessions, public multi-tenant authorization,
-distributed trace parentage across durable message delivery, and deployment remain
+distributed trace parentage across durable message delivery, and public deployment remain
 outside the implemented scope. Synthetic evaluations and fault fixtures do not
 establish production throughput or an exactly-once external-effect guarantee.
 Durability is opt-in; the original runtime and operator console retain state only
@@ -304,5 +335,7 @@ code license has been selected.
 
 ## Next gate
 
-Deployment and final review: reproducible Compose/image builds, CI/CD and a final
-guarantees review. Optional Kubernetes remains a separate choice. See the [roadmap](roadmap.md).
+Propose the constrained Python worker/action protocol and host-managed inference
+submission needed for the original MVP gate. Scope and failure/security semantics
+need explicit approval before implementation. Public hosting, registry publication
+and optional Kubernetes remain separate choices. See the [review](architecture/final-review.md).
