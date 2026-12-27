@@ -127,3 +127,36 @@ func TestPolicyChangeRequiresIdleDispatch(t *testing.T) {
 		t.Fatal(w.Code)
 	}
 }
+
+func TestInternalMetricsAuthorityCannotControlRuntime(t *testing.T) {
+	s := setup(t)
+	cfg := s.cfg
+	cfg.MetricsHost = "aios:7400"
+	internal, err := New(s.runtime, s.hub, s.programs, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		path, token, origin string
+		want                int
+	}{
+		{"/metrics", metricsToken, "", 200},
+		{"/metrics", operatorToken, "", 401},
+		{"/api/state", operatorToken, "", 403},
+		{"/healthz", "", "", 403},
+		{"/", "", "", 403},
+		{"/metrics", metricsToken, "http://aios:7400", 403},
+	} {
+		r := httptest.NewRequest("GET", "http://aios:7400"+c.path, nil)
+		r.Header.Set("Authorization", "Bearer "+c.token)
+		r.Header.Set("Origin", c.origin)
+		w := httptest.NewRecorder()
+		internal.ServeHTTP(w, r)
+		if w.Code != c.want {
+			t.Fatalf("%s: got %d want %d", c.path, w.Code, c.want)
+		}
+	}
+	if w := call(s, "GET", "/healthz", "", ""); w.Code != 200 {
+		t.Fatal(w.Code)
+	}
+}

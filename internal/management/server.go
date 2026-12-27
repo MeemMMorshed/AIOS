@@ -19,7 +19,7 @@ import (
 	"github.com/MeemMMorshed/AIOS/internal/telemetry"
 )
 
-type Config struct{ Host, Token, MetricsToken, StaticDir string }
+type Config struct{ Host, MetricsHost, Token, MetricsToken, StaticDir string }
 type Server struct {
 	runtime  *runtime.Runtime
 	hub      *telemetry.Hub
@@ -56,6 +56,7 @@ func New(r *runtime.Runtime, h *telemetry.Hub, p *Programs, cfg Config) (*Server
 		return nil, err
 	}
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { respond(w, 200, map[string]string{"status": "ready"}) })
 	mux.HandleFunc("GET /api/state", s.state)
 	mux.HandleFunc("POST /api/runs", s.register)
 	mux.HandleFunc("POST /api/runs/{id}/control", s.control)
@@ -87,7 +88,7 @@ func New(r *runtime.Runtime, h *telemetry.Hub, p *Programs, cfg Config) (*Server
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
-		if r.Host != cfg.Host {
+		if r.Host != cfg.Host && !(r.URL.Path == "/metrics" && cfg.MetricsHost != "" && r.Host == cfg.MetricsHost) {
 			respond(w, 403, map[string]string{"error": "host denied"})
 			return
 		}

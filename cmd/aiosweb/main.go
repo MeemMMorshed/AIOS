@@ -46,11 +46,17 @@ func run() error {
 	if _, err := os.Stat(filepath.Join(*assets, "index.html")); err != nil {
 		return errors.New("build the dashboard first with make dashboard-build")
 	}
-	token := os.Getenv("AIOS_WEB_TOKEN")
+	token, err := config.Secret("AIOS_WEB_TOKEN")
+	if err != nil {
+		return err
+	}
 	if len(token) < 32 {
 		return errors.New("AIOS_WEB_TOKEN must contain at least 32 bytes")
 	}
-	metricsToken := os.Getenv("AIOS_METRICS_TOKEN")
+	metricsToken, err := config.Secret("AIOS_METRICS_TOKEN")
+	if err != nil {
+		return err
+	}
 	if metricsToken == "" {
 		metricsToken = token
 	}
@@ -68,7 +74,7 @@ func run() error {
 	if address == "" {
 		address = "127.0.0.1:7400"
 	}
-	l, err := listener(address)
+	l, host, err := webListener(address, os.Getenv("AIOS_WEB_PUBLIC_HOST"))
 	if err != nil {
 		return err
 	}
@@ -99,7 +105,7 @@ func run() error {
 		defer cancel()
 		_ = rt.Shutdown(ctx)
 	}()
-	handler, err := management.New(rt, hub, programs, management.Config{Host: l.Addr().String(), Token: token, MetricsToken: metricsToken, StaticDir: *assets})
+	handler, err := management.New(rt, hub, programs, management.Config{Host: host, MetricsHost: os.Getenv("AIOS_METRICS_HOST"), Token: token, MetricsToken: metricsToken, StaticDir: *assets})
 	if err != nil {
 		return err
 	}
@@ -121,7 +127,7 @@ func run() error {
 		go func() { done <- gs.Serve(rl) }()
 	}
 	go func() { done <- server.Serve(l) }()
-	fmt.Println("http://" + l.Addr().String())
+	fmt.Println("http://" + host)
 	select {
 	case err = <-done:
 		if !errors.Is(err, http.ErrServerClosed) {

@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/MeemMMorshed/AIOS/internal/config"
 	"github.com/MeemMMorshed/AIOS/internal/recovery"
 	"github.com/MeemMMorshed/AIOS/internal/runtime"
 	"github.com/MeemMMorshed/AIOS/internal/workflowdemo"
@@ -39,8 +40,8 @@ func main() {
 		fmt.Fprintln(os.Stderr, "choose one mode; --until requires --work")
 		os.Exit(2)
 	}
-	if os.Getenv("AIOS_RECOVERY_DSN") == "" {
-		fmt.Fprintln(os.Stderr, "set AIOS_RECOVERY_DSN to the PostgreSQL connection string")
+	if dsn, err := config.Secret("AIOS_RECOVERY_DSN"); err != nil || dsn == "" {
+		fmt.Fprintln(os.Stderr, "set AIOS_RECOVERY_DSN or AIOS_RECOVERY_DSN_FILE to the PostgreSQL connection string")
 		os.Exit(2)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -52,8 +53,12 @@ func main() {
 }
 
 func run(ctx context.Context, values string, work bool, until, status string) error {
+	dsn, err := config.Secret("AIOS_RECOVERY_DSN")
+	if err != nil || dsn == "" {
+		return errors.New("database credential required")
+	}
 	dbctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	store, err := recovery.Open(dbctx, os.Getenv("AIOS_RECOVERY_DSN"))
+	store, err := recovery.Open(dbctx, dsn)
 	cancel()
 	if err != nil {
 		return err

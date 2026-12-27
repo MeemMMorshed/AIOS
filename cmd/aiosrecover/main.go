@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/MeemMMorshed/AIOS/internal/config"
 	"github.com/MeemMMorshed/AIOS/internal/process"
 	"github.com/MeemMMorshed/AIOS/internal/recovery"
 	"github.com/MeemMMorshed/AIOS/internal/runtime"
@@ -82,8 +83,8 @@ func main() {
 		fmt.Fprintln(os.Stderr, "choose one mode and a step delay between 0 and 10s")
 		os.Exit(2)
 	}
-	if os.Getenv("AIOS_RECOVERY_DSN") == "" {
-		fmt.Fprintln(os.Stderr, "set AIOS_RECOVERY_DSN to the PostgreSQL connection string")
+	if dsn, err := config.Secret("AIOS_RECOVERY_DSN"); err != nil || dsn == "" {
+		fmt.Fprintln(os.Stderr, "set AIOS_RECOVERY_DSN or AIOS_RECOVERY_DSN_FILE to the PostgreSQL connection string")
 		os.Exit(2)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -95,8 +96,8 @@ func main() {
 }
 
 func run(ctx context.Context, steps int, status string, work bool, until string, delay time.Duration) error {
-	dsn := os.Getenv("AIOS_RECOVERY_DSN")
-	if dsn == "" {
+	dsn, err := config.Secret("AIOS_RECOVERY_DSN")
+	if err != nil || dsn == "" {
 		return errors.New("AIOS_RECOVERY_DSN required")
 	}
 	dbctx, cancel := context.WithTimeout(ctx, 5*time.Second)
