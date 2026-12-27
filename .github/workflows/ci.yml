@@ -13,6 +13,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  deployment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Build pinned runtime image
+        run: docker build --build-arg VCS_REF="$GITHUB_SHA" -t aios:local .
+      - name: Verify fresh-build runtime artifacts
+        run: |
+          docker build --no-cache --build-arg VCS_REF="$GITHUB_SHA" -t aios:repeat .
+          python3 deployments/check-image.py aios:local aios:repeat
+      - name: Exercise isolated deployment and restore
+        run: python3 deployments/smoke.py
+
   dashboard:
     runs-on: ubuntu-latest
     timeout-minutes: 15

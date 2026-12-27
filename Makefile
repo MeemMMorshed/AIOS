@@ -27,6 +27,7 @@ build:
 	$(GO) build -trimpath -o bin/aiosrecover ./cmd/aiosrecover
 	$(GO) build -trimpath -o bin/aioscollab ./cmd/aioscollab
 	$(GO) build -trimpath -o bin/aiosweb ./cmd/aiosweb
+	$(GO) build -trimpath -o bin/aioshealth ./cmd/aioshealth
 
 .PHONY: dashboard-setup dashboard-build dashboard-test
 dashboard-setup:
@@ -95,8 +96,8 @@ lint-python:
 	$(PYTHON) -m ruff format --check sdk/python
 	$(PYTHON) -m ruff check tests/integration
 	$(PYTHON) -m ruff format --check tests/integration
-	$(PYTHON) -m ruff check benchmarks/*.py
-	$(PYTHON) -m ruff format --check benchmarks/*.py
+	$(PYTHON) -m ruff check benchmarks/*.py deployments/*.py
+	$(PYTHON) -m ruff format --check benchmarks/*.py deployments/*.py
 
 fmt:
 	$(GOFMT) -w cmd internal benchmarks
