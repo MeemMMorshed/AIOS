@@ -19,3 +19,5 @@ dashboard/playwright-report/
 .env.*
 !.env.example
 .DS_Store
+
+.local/
