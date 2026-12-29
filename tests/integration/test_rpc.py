@@ -3,7 +3,9 @@
 import os
 import selectors
 import subprocess
+import sys
 import time
+from pathlib import Path
 
 import grpc
 import pytest
@@ -17,7 +19,15 @@ def client():
     token = "integration-only-token-01234567890123456789"
     process = subprocess.Popen(
         [os.environ["AIOS_RPC_BINARY"]],
-        env={**os.environ, "AIOS_RPC_TOKEN": token, "AIOS_RPC_ADDRESS": "127.0.0.1:0"},
+        env={
+            **os.environ,
+            "AIOS_RPC_TOKEN": token,
+            "AIOS_RPC_ADDRESS": "127.0.0.1:0",
+            "AIOS_PYTHON_INTERPRETER": str(Path(sys.executable).absolute()),
+            "AIOS_PYTHON_PROGRAM": str(
+                Path(__file__).resolve().parents[2] / "examples/python_step.py"
+            ),
+        },
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
@@ -45,6 +55,14 @@ def client():
 @pytest.mark.parametrize("demo", ["single", "concurrent", "waiting"])
 def test_demos(client, demo):
     run(client, demo)
+
+
+def test_python_steps(client):
+    agent = client.register("python-counter", "python")
+    client.start(agent.run_id)
+    result = client.wait(agent.run_id)
+    assert result.state == "Completed"
+    assert result.steps == 3
 
 
 def test_auth_deadline_and_controls(client):

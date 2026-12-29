@@ -5,6 +5,9 @@ scheduling, model access, budgets, and permissions. Python provides the agent SD
 and demonstration workloads. The runtime itself is the product.
 
 **Status: local Compose deployment, dashboard, durable workflows and runtime observability.**
+An opt-in [trusted local Python execution path](docs/python-execution.md) now lets
+the Go scheduler run a host-configured Python program through the existing SDK.
+Host-managed inference actions and a remote Python worker protocol remain unfinished.
 See the [container deployment guide](deployments/README.md) and
 [architecture guarantees review](docs/architecture/final-review.md).
 See the [dashboard and monitoring setup](observability/README.md),

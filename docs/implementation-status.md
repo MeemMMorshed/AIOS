@@ -1,5 +1,16 @@
 # Implementation status
 
+## Trusted local Python execution
+
+The RPC host can opt into a host-selected Python program using absolute interpreter
+and program paths. Python registrations use the existing control SDK; each scheduled
+step launches an isolated interpreter with run identity and step number. Replies
+support continue, wait and complete. Output is bounded, invocation time is limited,
+and parent credentials are not inherited. See [the execution guide](python-execution.md).
+This is trusted local code with host filesystem/network privileges. It does not
+provide a sandbox, durable Python checkpoints, remote workers or inference actions.
+Earlier control-only descriptions below record the preceding delivery scope.
+
 ## Local deployment and final review delivery
 
 Added a digest-pinned multi-stage image, a non-root scratch runtime, mounted secret
