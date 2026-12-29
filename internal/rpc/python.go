@@ -14,9 +14,30 @@ import (
 )
 
 // PythonStepper executes trusted local code, not sandboxed user uploads.
-// Each opportunity starts a fresh interpreter; only run identity and step cross
-// the boundary. The process receives no inherited provider/operator credentials.
-type PythonStepper struct{ Interpreter, Program string }
+// Each invocation starts a fresh interpreter. Requests contain run identity,
+// step number and, after inference, a bounded observation. The process receives
+// no inherited provider/operator credentials.
+type PythonStepper struct {
+	Interpreter, Program string
+	Inference            *PythonInference
+}
+
+type pythonInput struct {
+	Version   int                `json:"version"`
+	RunID     string             `json:"run_id"`
+	Step      uint64             `json:"step"`
+	Inference *PythonObservation `json:"inference,omitempty"`
+}
+
+type pythonReply struct {
+	Version   int                     `json:"version"`
+	Action    string                  `json:"action"`
+	Inference *pythonInferenceRequest `json:"inference,omitempty"`
+}
+
+type pythonInferenceRequest struct {
+	Prompt string `json:"prompt"`
+}
 
 func (p PythonStepper) Step(ctx context.Context, a process.ACB) (process.Result, error) {
 	if a.Type != "python" {
@@ -25,31 +46,27 @@ func (p PythonStepper) Step(ctx context.Context, a process.ACB) (process.Result,
 	if !filepath.IsAbs(p.Interpreter) || !filepath.IsAbs(p.Program) {
 		return process.Result{}, errors.New("absolute Python interpreter and program required")
 	}
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	input, _ := json.Marshal(struct {
-		Version int    `json:"version"`
-		RunID   string `json:"run_id"`
-		Step    uint64 `json:"step"`
-	}{1, a.RunID, a.Step})
-	cmd := exec.CommandContext(ctx, p.Interpreter, "-I", p.Program)
-	cmd.Env = []string{"LANG=C.UTF-8"}
-	cmd.Stdin = bytes.NewReader(input)
-	output := &limitedOutput{}
-	cmd.Stdout = output
-	cmd.Stderr = io.Discard
-	cmd.WaitDelay = time.Second
-	if err := cmd.Run(); err != nil {
-		return process.Result{}, errors.New("Python step failed")
+	input := pythonInput{Version: 1, RunID: a.RunID, Step: a.Step}
+	reply, err := p.invoke(ctx, input)
+	if err != nil {
+		return process.Result{}, err
 	}
-	var reply struct {
-		Version int    `json:"version"`
-		Action  string `json:"action"`
+	if reply.Action == "infer" {
+		if p.Inference == nil || reply.Inference == nil {
+			return process.Result{}, errors.New("Python inference unavailable or invalid")
+		}
+		observation, err := p.Inference.complete(ctx, a.AgentID, reply.Inference.Prompt)
+		if err != nil {
+			return process.Result{}, err
+		}
+		input.Inference = &observation
+		reply, err = p.invoke(ctx, input)
+		if err != nil {
+			return process.Result{}, err
+		}
 	}
-	decoder := json.NewDecoder(bytes.NewReader(output.Bytes()))
-	decoder.DisallowUnknownFields()
-	if decoder.Decode(&reply) != nil || decoder.Decode(new(any)) != io.EOF || reply.Version != 1 {
-		return process.Result{}, errors.New("invalid Python step response")
+	if reply.Inference != nil {
+		return process.Result{}, errors.New("unexpected Python inference payload")
 	}
 	switch reply.Action {
 	case "continue":
@@ -61,6 +78,29 @@ func (p PythonStepper) Step(ctx context.Context, a process.ACB) (process.Result,
 	default:
 		return process.Result{}, errors.New("unsupported Python action")
 	}
+}
+
+func (p PythonStepper) invoke(ctx context.Context, request pythonInput) (pythonReply, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	input, _ := json.Marshal(request)
+	cmd := exec.CommandContext(ctx, p.Interpreter, "-I", p.Program)
+	cmd.Env = []string{"LANG=C.UTF-8"}
+	cmd.Stdin = bytes.NewReader(input)
+	output := &limitedOutput{}
+	cmd.Stdout = output
+	cmd.Stderr = io.Discard
+	cmd.WaitDelay = time.Second
+	if err := cmd.Run(); err != nil {
+		return pythonReply{}, errors.New("Python step failed")
+	}
+	var reply pythonReply
+	decoder := json.NewDecoder(bytes.NewReader(output.Bytes()))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&reply) != nil || decoder.Decode(new(any)) != io.EOF || reply.Version != 1 {
+		return pythonReply{}, errors.New("invalid Python step response")
+	}
+	return reply, nil
 }
 
 type limitedOutput struct{ buffer bytes.Buffer }

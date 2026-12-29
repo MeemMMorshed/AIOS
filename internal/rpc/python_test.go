@@ -38,7 +38,7 @@ print('{"version":1,"action":"complete"}')`, process.Completed},
 			if err := os.WriteFile(path, []byte(test.code), 0600); err != nil {
 				t.Fatal(err)
 			}
-			p := PythonStepper{interpreter, path}
+			p := PythonStepper{Interpreter: interpreter, Program: path}
 			got, err := p.Step(context.Background(), process.ACB{RunID: "test-run", Spec: process.Spec{Type: "python"}})
 			if test.want == "" {
 				if err == nil {
