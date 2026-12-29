@@ -7,7 +7,8 @@ and demonstration workloads. The runtime itself is the product.
 **Status: local Compose deployment, dashboard, durable workflows and runtime observability.**
 An opt-in [trusted local Python execution path](docs/python-execution.md) now lets
 the Go scheduler run a host-configured Python program through the existing SDK.
-Host-managed inference actions and a remote Python worker protocol remain unfinished.
+Python steps can request inference through a host-configured model and budget policy.
+Durable Python state, managed tool actions and a remote worker protocol remain unfinished.
 See the [container deployment guide](deployments/README.md) and
 [architecture guarantees review](docs/architecture/final-review.md).
 See the [dashboard and monitoring setup](observability/README.md),
@@ -190,7 +191,7 @@ microservices, and Kubernetes are outside the MVP.
 - [Roadmap and approval gates](docs/roadmap.md)
 - [Implementation and validation status](docs/implementation-status.md)
 
-The local deployment milestone is complete. The next functional proposal should
-address the remaining Python worker/action protocol and inference RPC gap; it needs
-explicit scope approval. A repository license has not yet been selected; research
+The local deployment milestone is complete. Trusted local Python steps now support
+host-managed inference. The remaining execution work includes managed tool actions,
+durable Python state and a remote worker protocol. A repository license has not yet been selected; research
 attribution does not grant a license to this project's code.

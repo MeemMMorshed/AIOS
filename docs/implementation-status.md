@@ -2,13 +2,22 @@
 
 ## Trusted local Python execution
 
+Python steps can now request one host-managed inference action per scheduling
+opportunity. Go selects provider/model, validates bounds and accounts against shared
+and per-AgentID allowances before returning an observation to a second interpreter
+invocation. Host configuration supports an explicit offline fixture, Ollama and
+OpenAI-compatible endpoints. Unknown usage retains reservations; provider errors,
+oversized observations and follow-up Python failures never refund completed calls.
+Tests cover authority, accounting, cancellation, capacity and an actual local HTTP
+provider exchange. Paid provider calls are not part of validation.
+
 The RPC host can opt into a host-selected Python program using absolute interpreter
 and program paths. Python registrations use the existing control SDK; each scheduled
 step launches an isolated interpreter with run identity and step number. Replies
 support continue, wait and complete. Output is bounded, invocation time is limited,
 and parent credentials are not inherited. See [the execution guide](python-execution.md).
 This is trusted local code with host filesystem/network privileges. It does not
-provide a sandbox, durable Python checkpoints, remote workers or inference actions.
+provide a sandbox, durable Python checkpoints, remote workers or managed tool actions.
 Earlier control-only descriptions below record the preceding delivery scope.
 
 ## Local deployment and final review delivery
@@ -346,7 +355,7 @@ code license has been selected.
 
 ## Next gate
 
-Propose the constrained Python worker/action protocol and host-managed inference
-submission needed for the original MVP gate. Scope and failure/security semantics
-need explicit approval before implementation. Public hosting, registry publication
+Extend trusted local Python execution with managed tool actions and durable state,
+then review the broader MVP gate and any need for remote worker transport. Further
+scope and failure/security semantics need approval. Public hosting, registry publication
 and optional Kubernetes remain separate choices. See the [review](architecture/final-review.md).

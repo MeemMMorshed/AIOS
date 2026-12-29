@@ -21,9 +21,12 @@ phases; do not commit, push, publish, or provision paid infrastructure automatic
 
 ## MVP gate after Phase 5
 
-Phase 5 delivers the approved control API and mock demos. The broader MVP gate below
-is not yet met: Python worker execution and inference submission over RPC remain
-future work. See [Phase 5 delivery](learning/phase-5.md).
+Phase 5 delivered the approved control API and mock demos. Subsequent increments
+added trusted local Python step execution and host-managed inference actions through
+the RPC host. The general remote worker/action protocol and durable Python state
+remain future work. See [Phase 5 delivery](learning/phase-5.md) and
+[current Python execution](python-execution.md). The broader MVP gate needs a fresh
+end-to-end review before being declared complete.
 
 Demonstrate concurrent Go-managed agents, valid lifecycle transitions, FCFS/RR/priority,
 central model access, typed Python submission, three small demos, configurable budgets,
@@ -156,5 +159,5 @@ Digest-pinned images, local Compose profiles, bounded mounted credentials, expli
 container networking, image/deployment CI, backup/restore validation and final
 architecture review. See [deployment](../deployments/README.md) and the
 [guarantees review](architecture/final-review.md). This closes the local delivery
-milestone, not the broader Python worker MVP gap. Kubernetes and public deployment
+milestone; subsequent Python execution increments are documented separately. Kubernetes and public deployment
 remain separate choices. Further functional scope requires a concrete proposal.

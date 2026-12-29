@@ -35,6 +35,8 @@ transactions; in-memory state uses mutexes and channel notifications.
 flowchart TB
     PY[Python control SDK] --> RPC[aiosrpc: gRPC control host]
     RPC --> MEM[Bounded in-memory runtime]
+    RPC --> PYPROGRAM[Trusted local Python step program]
+    RPC --> INFER
     BROWSER[React console] --> WEB[aiosweb: HTTP management host]
     WEB --> OWN[Console in-memory runtime]
     WEB --> METRICS[Prometheus and optional OTLP]
@@ -54,10 +56,13 @@ PostgreSQL, but the console never exposes arbitrary checkpoints or private recor
 
 ## Language and execution boundaries
 
-Go owns execution, resource access, lifecycle and persistence. Python currently
-provides a typed **control** SDK and demonstrations: register server-owned kinds,
-control them, wait and inspect history. Python worker execution and inference/action
-submission over RPC are future work. The broader original MVP gate remains unmet.
+Go owns execution, resource access, lifecycle and persistence. Python provides a
+typed control SDK: register server-owned kinds, control them, wait and inspect
+history. An opt-in local subprocess protocol now executes a host-selected Python
+program and supports one host-managed inference action per step. Go controls the
+provider, model and allowances, and returns the result to that Python step.
+See [Python execution](../python-execution.md). Remote worker transport, durable
+Python state and managed tool actions remain future work.
 No agent gains authority simply by naming another agent or run ID.
 
 One cooperative step is active per in-memory run. Returning a Waiting transition
