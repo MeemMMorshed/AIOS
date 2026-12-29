@@ -18,10 +18,20 @@ import (
 type Server struct {
 	pb.UnimplementedRuntimeServer
 	runtime *runtime.Runtime
+	python  bool
 }
 
 // New uses a single operator credential. It is not a multi-tenant identity system.
 func New(r *runtime.Runtime, token string) (*grpc.Server, error) {
+	return newServer(r, token, false)
+}
+
+// NewPython enables the host-configured Python stepper kind.
+func NewPython(r *runtime.Runtime, token string) (*grpc.Server, error) {
+	return newServer(r, token, true)
+}
+
+func newServer(r *runtime.Runtime, token string, python bool) (*grpc.Server, error) {
 	if r == nil || len(token) < 32 {
 		return nil, errors.New("operator token must contain at least 32 bytes")
 	}
@@ -36,7 +46,7 @@ func New(r *runtime.Runtime, token string) (*grpc.Server, error) {
 		return next(ctx, req)
 	}
 	s := grpc.NewServer(grpc.UnaryInterceptor(auth), grpc.MaxRecvMsgSize(64<<10), grpc.MaxSendMsgSize(1<<20), grpc.MaxConcurrentStreams(64))
-	pb.RegisterRuntimeServer(s, &Server{runtime: r})
+	pb.RegisterRuntimeServer(s, &Server{runtime: r, python: python})
 	return s, nil
 }
 func result(a process.ACB, e error) (*pb.Run, error) {
@@ -69,7 +79,7 @@ func result(a process.ACB, e error) (*pb.Run, error) {
 	return out, nil
 }
 func (s *Server) Register(ctx context.Context, q *pb.RegisterRequest) (*pb.Run, error) {
-	if len(q.Name) > 128 || q.Name == "" || (q.Kind != "mock" && q.Kind != "waiting") {
+	if len(q.Name) > 128 || q.Name == "" || (q.Kind != "mock" && q.Kind != "waiting" && !(s.python && q.Kind == "python")) {
 		return nil, status.Error(codes.InvalidArgument, "name and supported kind required")
 	}
 	return result(s.runtime.Register(process.Spec{Name: q.Name, Type: q.Kind}))

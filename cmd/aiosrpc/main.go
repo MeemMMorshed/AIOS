@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 )
@@ -24,7 +25,15 @@ func run() error {
 	if e != nil {
 		return e
 	}
-	r, e := runtime.New(cfg, rpc.DemoStepper{})
+	var stepper runtime.Stepper = rpc.DemoStepper{}
+	program, interpreter := os.Getenv("AIOS_PYTHON_PROGRAM"), os.Getenv("AIOS_PYTHON_INTERPRETER")
+	if program != "" || interpreter != "" {
+		if !filepath.IsAbs(program) || !filepath.IsAbs(interpreter) {
+			return fmt.Errorf("absolute AIOS_PYTHON_PROGRAM and AIOS_PYTHON_INTERPRETER required")
+		}
+		stepper = rpc.PythonStepper{Interpreter: interpreter, Program: program}
+	}
+	r, e := runtime.New(cfg, stepper)
 	if e != nil {
 		return e
 	}
@@ -33,7 +42,11 @@ func run() error {
 		defer cancel()
 		r.Shutdown(ctx)
 	}()
-	s, e := rpc.New(r, os.Getenv("AIOS_RPC_TOKEN"))
+	constructor := rpc.New
+	if program != "" {
+		constructor = rpc.NewPython
+	}
+	s, e := constructor(r, os.Getenv("AIOS_RPC_TOKEN"))
 	if e != nil {
 		return e
 	}
