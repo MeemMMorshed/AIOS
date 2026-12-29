@@ -1,0 +1,16 @@
+{
+  "provider": "synthetic",
+  "policy": {
+    "model": "synthetic-arithmetic",
+    "max_prompt_bytes": 512,
+    "max_output_tokens": 32,
+    "token_bound": 1024,
+    "cost_bound": 0,
+    "agent_tokens": 2048,
+    "agent_cost": 0,
+    "total_tokens": 8192,
+    "total_cost": 0,
+    "concurrency": 2,
+    "timeout_seconds": 5
+  }
+}

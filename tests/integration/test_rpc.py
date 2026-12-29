@@ -1,10 +1,14 @@
 """Exercise the installed Python client against a real Go server process."""
 
+import json
 import os
 import selectors
 import subprocess
 import sys
+import threading
 import time
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import grpc
@@ -14,19 +18,25 @@ from aios_sdk.client import Client
 from aios_sdk.demos import run
 
 
-@pytest.fixture
-def client():
+@contextmanager
+def rpc_client(**environment):
     token = "integration-only-token-01234567890123456789"
     process = subprocess.Popen(
         [os.environ["AIOS_RPC_BINARY"]],
         env={
-            **os.environ,
+            **{
+                key: value
+                for key, value in os.environ.items()
+                if key not in ("AIOS_PROVIDER_API_KEY", "AIOS_PROVIDER_API_KEY_FILE")
+            },
             "AIOS_RPC_TOKEN": token,
             "AIOS_RPC_ADDRESS": "127.0.0.1:0",
             "AIOS_PYTHON_INTERPRETER": str(Path(sys.executable).absolute()),
             "AIOS_PYTHON_PROGRAM": str(
                 Path(__file__).resolve().parents[2] / "examples/python_step.py"
             ),
+            "AIOS_PYTHON_INFERENCE_CONFIG": "",
+            **environment,
         },
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -50,6 +60,89 @@ def client():
         except subprocess.TimeoutExpired:
             process.kill()
             process.wait(timeout=5)
+
+
+@pytest.fixture
+def client():
+    with rpc_client() as connection:
+        yield connection
+
+
+def test_python_inference_disabled_and_synthetic():
+    root = Path(__file__).resolve().parents[2]
+    program = str(root / "examples/python_inference.py")
+    with rpc_client(AIOS_PYTHON_PROGRAM=program) as client:
+        run = client.register("inference-disabled", "python")
+        client.start(run.run_id)
+        assert client.wait(run.run_id).state == "Failed"
+    with rpc_client(
+        AIOS_PYTHON_PROGRAM=program,
+        AIOS_PYTHON_INFERENCE_CONFIG=str(
+            root / "examples/python_inference.synthetic.json"
+        ),
+    ) as client:
+        run = client.register("inference-enabled", "python")
+        client.start(run.run_id)
+        result = client.wait(run.run_id)
+        assert result.state == "Completed"
+        assert result.steps == 1
+
+
+def test_python_inference_real_http_boundary(tmp_path):
+    calls = []
+
+    class Provider(BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            calls.append((body, self.headers.get("Authorization")))
+            response = json.dumps(
+                {
+                    "message": {"content": "5"},
+                    "done": True,
+                    "prompt_eval_count": 12,
+                    "eval_count": 1,
+                }
+            ).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(response)))
+            self.end_headers()
+            self.wfile.write(response)
+
+        def log_message(self, *_args):
+            pass
+
+    root = Path(__file__).resolve().parents[2]
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Provider)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        settings = json.loads(
+            (root / "examples/python_inference.synthetic.json").read_text()
+        )
+        settings["provider"] = "ollama"
+        settings["endpoint"] = f"http://127.0.0.1:{server.server_port}/api/chat"
+        settings["policy"]["model"] = "host-owned-model"
+        config = tmp_path / "provider.json"
+        config.write_text(json.dumps(settings))
+        with rpc_client(
+            AIOS_PYTHON_PROGRAM=str(root / "examples/python_inference.py"),
+            AIOS_PYTHON_INFERENCE_CONFIG=str(config),
+            AIOS_PROVIDER_API_KEY="fixture-provider-key",
+        ) as client:
+            run = client.register("http-inference", "python")
+            client.start(run.run_id)
+            assert client.wait(run.run_id).state == "Completed"
+        assert len(calls) == 1
+        body, auth = calls[0]
+        assert auth == "Bearer fixture-provider-key"
+        assert body["model"] == "host-owned-model"
+        assert body["options"]["num_predict"] == 32
+        assert body["messages"] == [{"role": "user", "content": "What is 2 + 3?"}]
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
 
 
 @pytest.mark.parametrize("demo", ["single", "concurrent", "waiting"])

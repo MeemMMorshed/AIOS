@@ -27,11 +27,22 @@ func run() error {
 	}
 	var stepper runtime.Stepper = rpc.DemoStepper{}
 	program, interpreter := os.Getenv("AIOS_PYTHON_PROGRAM"), os.Getenv("AIOS_PYTHON_INTERPRETER")
+	inferenceConfig := os.Getenv("AIOS_PYTHON_INFERENCE_CONFIG")
+	if inferenceConfig != "" && program == "" {
+		return fmt.Errorf("Python inference requires a configured program")
+	}
 	if program != "" || interpreter != "" {
 		if !filepath.IsAbs(program) || !filepath.IsAbs(interpreter) {
 			return fmt.Errorf("absolute AIOS_PYTHON_PROGRAM and AIOS_PYTHON_INTERPRETER required")
 		}
-		stepper = rpc.PythonStepper{Interpreter: interpreter, Program: program}
+		python := rpc.PythonStepper{Interpreter: interpreter, Program: program}
+		if inferenceConfig != "" {
+			python.Inference, e = loadPythonInference(inferenceConfig)
+			if e != nil {
+				return e
+			}
+		}
+		stepper = python
 	}
 	r, e := runtime.New(cfg, stepper)
 	if e != nil {
