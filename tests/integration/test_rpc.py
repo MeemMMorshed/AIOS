@@ -36,6 +36,7 @@ def rpc_client(**environment):
                 Path(__file__).resolve().parents[2] / "examples/python_step.py"
             ),
             "AIOS_PYTHON_INFERENCE_CONFIG": "",
+            "AIOS_PYTHON_TOOLS": "",
             **environment,
         },
         stdout=subprocess.PIPE,
@@ -66,6 +67,18 @@ def rpc_client(**environment):
 def client():
     with rpc_client() as connection:
         yield connection
+
+
+def test_python_managed_tool():
+    program = str(Path(__file__).resolve().parents[2] / "examples/python_tool.py")
+    for grant, expected in [("", "Failed"), ("calculator", "Completed")]:
+        with rpc_client(AIOS_PYTHON_PROGRAM=program, AIOS_PYTHON_TOOLS=grant) as client:
+            run = client.register("managed-calculation", "python")
+            client.start(run.run_id)
+            result = client.wait(run.run_id)
+            assert result.state == expected
+            if expected == "Completed":
+                assert result.steps == 1
 
 
 def test_python_inference_disabled_and_synthetic():

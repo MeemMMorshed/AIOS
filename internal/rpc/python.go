@@ -20,19 +20,26 @@ import (
 type PythonStepper struct {
 	Interpreter, Program string
 	Inference            *PythonInference
+	Tools                *PythonTools
+	// source is an immutable, host-loaded snapshot for durable programs.
+	source string
 }
 
 type pythonInput struct {
-	Version   int                `json:"version"`
-	RunID     string             `json:"run_id"`
-	Step      uint64             `json:"step"`
-	Inference *PythonObservation `json:"inference,omitempty"`
+	Version   int                    `json:"version"`
+	RunID     string                 `json:"run_id"`
+	Step      uint64                 `json:"step"`
+	Inference *PythonObservation     `json:"inference,omitempty"`
+	Tool      *pythonToolObservation `json:"tool,omitempty"`
+	State     json.RawMessage        `json:"state,omitempty"`
 }
 
 type pythonReply struct {
 	Version   int                     `json:"version"`
 	Action    string                  `json:"action"`
 	Inference *pythonInferenceRequest `json:"inference,omitempty"`
+	Tool      *pythonToolRequest      `json:"tool,omitempty"`
+	State     json.RawMessage         `json:"state,omitempty"`
 }
 
 type pythonInferenceRequest struct {
@@ -51,8 +58,12 @@ func (p PythonStepper) Step(ctx context.Context, a process.ACB) (process.Result,
 	if err != nil {
 		return process.Result{}, err
 	}
-	if reply.Action == "infer" {
-		if p.Inference == nil || reply.Inference == nil {
+	if reply.State != nil {
+		return process.Result{}, errors.New("state requires the durable Python host")
+	}
+	switch reply.Action {
+	case "infer":
+		if p.Inference == nil || reply.Inference == nil || reply.Tool != nil {
 			return process.Result{}, errors.New("Python inference unavailable or invalid")
 		}
 		observation, err := p.Inference.complete(ctx, a.AgentID, reply.Inference.Prompt)
@@ -64,9 +75,22 @@ func (p PythonStepper) Step(ctx context.Context, a process.ACB) (process.Result,
 		if err != nil {
 			return process.Result{}, err
 		}
+	case "tool":
+		if p.Tools == nil || reply.Tool == nil || reply.Inference != nil {
+			return process.Result{}, errors.New("Python tool unavailable or invalid")
+		}
+		observation, err := p.Tools.execute(ctx, a, *reply.Tool)
+		if err != nil {
+			return process.Result{}, err
+		}
+		input.Tool = &observation
+		reply, err = p.invoke(ctx, input)
+		if err != nil {
+			return process.Result{}, err
+		}
 	}
-	if reply.Inference != nil {
-		return process.Result{}, errors.New("unexpected Python inference payload")
+	if reply.Inference != nil || reply.Tool != nil || reply.State != nil {
+		return process.Result{}, errors.New("unexpected Python action payload")
 	}
 	switch reply.Action {
 	case "continue":
@@ -85,6 +109,13 @@ func (p PythonStepper) invoke(ctx context.Context, request pythonInput) (pythonR
 	defer cancel()
 	input, _ := json.Marshal(request)
 	cmd := exec.CommandContext(ctx, p.Interpreter, "-I", p.Program)
+	if p.source != "" {
+		input, _ = json.Marshal(struct {
+			Source  string      `json:"source"`
+			Request pythonInput `json:"request"`
+		}{p.source, request})
+		cmd = exec.CommandContext(ctx, p.Interpreter, "-I", "-c", pythonSnapshotLauncher)
+	}
 	cmd.Env = []string{"LANG=C.UTF-8"}
 	cmd.Stdin = bytes.NewReader(input)
 	output := &limitedOutput{}
@@ -102,6 +133,12 @@ func (p PythonStepper) invoke(ctx context.Context, request pythonInput) (pythonR
 	}
 	return reply, nil
 }
+
+const pythonSnapshotLauncher = `import io,json,sys
+data=json.load(sys.stdin)
+sys.stdin=io.StringIO(json.dumps(data["request"]))
+exec(compile(data["source"], "<aios-program>", "exec"), {"__name__":"__main__"})
+`
 
 type limitedOutput struct{ buffer bytes.Buffer }
 

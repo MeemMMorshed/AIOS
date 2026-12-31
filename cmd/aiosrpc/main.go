@@ -28,6 +28,10 @@ func run() error {
 	var stepper runtime.Stepper = rpc.DemoStepper{}
 	program, interpreter := os.Getenv("AIOS_PYTHON_PROGRAM"), os.Getenv("AIOS_PYTHON_INTERPRETER")
 	inferenceConfig := os.Getenv("AIOS_PYTHON_INFERENCE_CONFIG")
+	toolNames := os.Getenv("AIOS_PYTHON_TOOLS")
+	if toolNames != "" && (toolNames != "calculator" || program == "") {
+		return fmt.Errorf("Python tools require a program and the supported calculator grant")
+	}
 	if inferenceConfig != "" && program == "" {
 		return fmt.Errorf("Python inference requires a configured program")
 	}
@@ -36,6 +40,12 @@ func run() error {
 			return fmt.Errorf("absolute AIOS_PYTHON_PROGRAM and AIOS_PYTHON_INTERPRETER required")
 		}
 		python := rpc.PythonStepper{Interpreter: interpreter, Program: program}
+		if toolNames != "" {
+			python.Tools, e = rpc.NewPythonTools(cfg.Workers)
+			if e != nil {
+				return e
+			}
+		}
 		if inferenceConfig != "" {
 			python.Inference, e = loadPythonInference(inferenceConfig)
 			if e != nil {
