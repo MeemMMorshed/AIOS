@@ -1,4 +1,4 @@
-// aiosrecover runs a deterministic counter through the durable worker pool.
+// aiosrecover runs deterministic Go or Python state transitions through durable workers.
 package main
 
 import (
@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"syscall"
@@ -15,6 +16,7 @@ import (
 	"github.com/MeemMMorshed/AIOS/internal/config"
 	"github.com/MeemMMorshed/AIOS/internal/process"
 	"github.com/MeemMMorshed/AIOS/internal/recovery"
+	"github.com/MeemMMorshed/AIOS/internal/rpc"
 	"github.com/MeemMMorshed/AIOS/internal/runtime"
 )
 
@@ -61,12 +63,19 @@ func program(delay time.Duration) runtime.DurableProgram {
 func main() {
 	create := flag.Int("create-steps", 0, "create and start a durable counter with 1..1000 steps; prints its run ID")
 	status := flag.String("status", "", "print a durable run snapshot")
-	work := flag.Bool("work", false, "process durable counter runs until interrupted")
+	work := flag.Bool("work", false, "process the selected durable program until interrupted")
 	until := flag.String("until", "", "with --work, exit when this run finishes or needs reconciliation")
 	delay := flag.Duration("step-delay", 20*time.Millisecond, "counter delay for observing restart and recovery")
+	pythonState := flag.String("python-state", "", "create a durable Python run from a JSON state file")
+	pythonPure := flag.Bool("python-pure", false, "attest the configured Python program is a deterministic state transformation with no external effects")
+	pythonEnvironment := flag.String("python-environment", "", "version of the pinned Python interpreter and dependencies")
+	callBudget := flag.Int64("call-budget", 100, "maximum durable Python dispatch attempts, including recovery")
 	flag.Parse()
 	modes := 0
 	if *create != 0 {
+		modes++
+	}
+	if *pythonState != "" {
 		modes++
 	}
 	if *status != "" {
@@ -83,19 +92,43 @@ func main() {
 		fmt.Fprintln(os.Stderr, "choose one mode and a step delay between 0 and 10s")
 		os.Exit(2)
 	}
+	var python *pythonMode
+	if *pythonPure {
+		if *create != 0 || *status != "" || *pythonEnvironment == "" || *callBudget < 1 || *callBudget > 100000 || *delay != 20*time.Millisecond {
+			fmt.Fprintln(os.Stderr, "Python mode requires an environment version, 1..100000 calls and Python create or work mode")
+			os.Exit(2)
+		}
+		python = &pythonMode{statePath: *pythonState, environment: *pythonEnvironment, calls: *callBudget}
+	} else if *pythonState != "" || *pythonEnvironment != "" {
+		fmt.Fprintln(os.Stderr, "durable Python requires explicit --python-pure attestation")
+		os.Exit(2)
+	}
 	if dsn, err := config.Secret("AIOS_RECOVERY_DSN"); err != nil || dsn == "" {
 		fmt.Fprintln(os.Stderr, "set AIOS_RECOVERY_DSN or AIOS_RECOVERY_DSN_FILE to the PostgreSQL connection string")
 		os.Exit(2)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := run(ctx, *create, *status, *work, *until, *delay); err != nil && !errors.Is(err, context.Canceled) {
+	if err := run(ctx, *create, *status, *work, *until, *delay, python); err != nil && !errors.Is(err, context.Canceled) {
 		fmt.Fprintln(os.Stderr, "durable operation failed; inspect database configuration and run journal")
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, steps int, status string, work bool, until string, delay time.Duration) error {
+type pythonMode struct {
+	statePath, environment string
+	calls                  int64
+}
+
+func run(ctx context.Context, steps int, status string, work bool, until string, delay time.Duration, python *pythonMode) error {
+	selected := program(delay)
+	if python != nil {
+		var err error
+		selected, err = rpc.NewDurablePython(os.Getenv("AIOS_PYTHON_INTERPRETER"), os.Getenv("AIOS_PYTHON_PROGRAM"), python.environment)
+		if err != nil {
+			return err
+		}
+	}
 	dsn, err := config.Secret("AIOS_RECOVERY_DSN")
 	if err != nil || dsn == "" {
 		return errors.New("AIOS_RECOVERY_DSN required")
@@ -113,14 +146,27 @@ func run(ctx context.Context, steps int, status string, work bool, until string,
 	if err != nil {
 		return err
 	}
-	if steps != 0 {
-		if steps < 1 || steps > 1000 {
+	if steps != 0 || (python != nil && python.statePath != "") {
+		if python == nil && (steps < 1 || steps > 1000) {
 			return recovery.ErrInvalid
 		}
 		initial, _ := json.Marshal(checkpoint{Target: steps})
+		calls := int64(steps) * 2
+		if python != nil {
+			file, err := os.Open(python.statePath)
+			if err != nil {
+				return recovery.ErrInvalid
+			}
+			initial, err = io.ReadAll(io.LimitReader(file, 2049))
+			file.Close()
+			if err != nil || selected.ValidateCheckpoint(initial) != nil {
+				return recovery.ErrInvalid
+			}
+			calls = python.calls
+		}
 		dbctx, cancel = context.WithTimeout(ctx, 5*time.Second)
 		defer cancel()
-		r, err := store.Create(dbctx, recovery.Spec{Name: "counter", Program: "durable-counter", CodeVersion: "1", Checkpoint: initial, CallBudget: int64(steps) * 2})
+		r, err := store.Create(dbctx, recovery.Spec{Name: selected.Name, Program: selected.Name, CodeVersion: selected.Version, Checkpoint: initial, CallBudget: calls})
 		if err != nil {
 			return err
 		}
@@ -142,8 +188,19 @@ func run(ctx context.Context, steps int, status string, work bool, until string,
 	if !work {
 		return recovery.ErrInvalid
 	}
+	if until != "" {
+		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		target, err := store.Get(ctx, until)
+		cancel()
+		if err != nil {
+			return err
+		}
+		if target.Program != selected.Name || target.CodeVersion != selected.Version {
+			return recovery.ErrInvalid
+		}
+	}
 	cfg := runtime.DurableConfig{Owner: fmt.Sprintf("counter-%d-%d", os.Getpid(), time.Now().UnixNano()), Workers: 2, PollInterval: 50 * time.Millisecond, LeaseTTL: 3 * time.Second, StepTimeout: 15 * time.Second, DBTimeout: time.Second}
-	r, err := runtime.NewDurable(store, cfg, []runtime.DurableProgram{program(delay)})
+	r, err := runtime.NewDurable(store, cfg, []runtime.DurableProgram{selected})
 	if err != nil {
 		return err
 	}
