@@ -2,6 +2,22 @@
 
 ## Trusted local Python execution
 
+Added opt-in calculator actions through the existing capability/quota/replay executor.
+Agent and operation identities come from Go; Python cannot grant or approve calls.
+Added a separate durable Python mode in `aiosrecover` for deterministic JSON state
+transformations. Source bytes are snapshotted and versioned with an operator-supplied
+environment label. PostgreSQL journals dispatches and atomically commits state;
+recovery attempts consume the persisted call budget. The durable protocol rejects
+external actions and requires an explicit host purity attestation. See the
+[execution and recovery guide](python-execution.md).
+
+Validation passed `make check`, targeted tool/state protocol tests, and all 17
+cross-process integration tests against isolated PostgreSQL. Those tests killed a
+Python worker after dispatch, recovered the committed state without duplicate
+increments, rejected mismatched source versions, and preserved an exhausted dispatch
+budget. The temporary database server was stopped after validation. Hosted checks
+are verified separately for the final pushed revision.
+
 Python steps can now request one host-managed inference action per scheduling
 opportunity. Go selects provider/model, validates bounds and accounts against shared
 and per-AgentID allowances before returning an observation to a second interpreter
@@ -17,7 +33,8 @@ step launches an isolated interpreter with run identity and step number. Replies
 support continue, wait and complete. Output is bounded, invocation time is limited,
 and parent credentials are not inherited. See [the execution guide](python-execution.md).
 This is trusted local code with host filesystem/network privileges. It does not
-provide a sandbox, durable Python checkpoints, remote workers or managed tool actions.
+provide a sandbox, remote workers or durable external Python actions. Durable Python
+state transformations use the separate recovery host described above.
 Earlier control-only descriptions below record the preceding delivery scope.
 
 ## Local deployment and final review delivery
@@ -355,7 +372,7 @@ code license has been selected.
 
 ## Next gate
 
-Extend trusted local Python execution with managed tool actions and durable state,
-then review the broader MVP gate and any need for remote worker transport. Further
+Review the broader MVP gate, then scope journaled external Python actions and any
+need for remote worker transport. Calculator actions and durable pure state are now implemented. Further
 scope and failure/security semantics need approval. Public hosting, registry publication
 and optional Kubernetes remain separate choices. See the [review](architecture/final-review.md).

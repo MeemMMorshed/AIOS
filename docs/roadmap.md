@@ -22,9 +22,9 @@ phases; do not commit, push, publish, or provision paid infrastructure automatic
 ## MVP gate after Phase 5
 
 Phase 5 delivered the approved control API and mock demos. Subsequent increments
-added trusted local Python step execution and host-managed inference actions through
-the RPC host. The general remote worker/action protocol and durable Python state
-remain future work. See [Phase 5 delivery](learning/phase-5.md) and
+added trusted local Python step execution, managed inference/calculator actions through
+the RPC host and durable pure Python state through the recovery host. A general remote
+worker protocol and durable external Python actions remain future work. See [Phase 5 delivery](learning/phase-5.md) and
 [current Python execution](python-execution.md). The broader MVP gate needs a fresh
 end-to-end review before being declared complete.
 

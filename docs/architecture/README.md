@@ -59,10 +59,11 @@ PostgreSQL, but the console never exposes arbitrary checkpoints or private recor
 Go owns execution, resource access, lifecycle and persistence. Python provides a
 typed control SDK: register server-owned kinds, control them, wait and inspect
 history. An opt-in local subprocess protocol now executes a host-selected Python
-program and supports one host-managed inference action per step. Go controls the
-provider, model and allowances, and returns the result to that Python step.
-See [Python execution](../python-execution.md). Remote worker transport, durable
-Python state and managed tool actions remain future work.
+program and supports one host-managed inference or calculator action per step. Go
+controls provider/model, tool grants, identities and allowances, then returns the
+result to that Python step. A separate recovery host checkpoints deterministic Python
+state transformations in PostgreSQL. See [Python execution](../python-execution.md).
+Remote worker transport and durable external Python actions remain future work.
 No agent gains authority simply by naming another agent or run ID.
 
 One cooperative step is active per in-memory run. Returning a Waiting transition

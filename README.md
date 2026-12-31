@@ -8,7 +8,9 @@ and demonstration workloads. The runtime itself is the product.
 An opt-in [trusted local Python execution path](docs/python-execution.md) now lets
 the Go scheduler run a host-configured Python program through the existing SDK.
 Python steps can request inference through a host-configured model and budget policy.
-Durable Python state, managed tool actions and a remote worker protocol remain unfinished.
+Python steps also support managed calculator calls and a separate durable mode for
+deterministic JSON state transformations. Remote worker transport and durable external
+actions remain unfinished.
 See the [container deployment guide](deployments/README.md) and
 [architecture guarantees review](docs/architecture/final-review.md).
 See the [dashboard and monitoring setup](observability/README.md),
@@ -192,6 +194,7 @@ microservices, and Kubernetes are outside the MVP.
 - [Implementation and validation status](docs/implementation-status.md)
 
 The local deployment milestone is complete. Trusted local Python steps now support
-host-managed inference. The remaining execution work includes managed tool actions,
-durable Python state and a remote worker protocol. A repository license has not yet been selected; research
+host-managed inference and calculator actions. Durable Python state transformations
+are available through the recovery CLI. The remaining execution work includes durable
+external actions and a remote worker protocol. A repository license has not yet been selected; research
 attribution does not grant a license to this project's code.
